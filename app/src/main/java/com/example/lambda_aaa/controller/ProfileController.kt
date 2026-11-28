@@ -5,7 +5,9 @@ import android.util.Log
 import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.EntryRepository
+import com.example.lambda_aaa.model.ImageRepository
 import com.example.lambda_aaa.model.LotteryEntry
+import com.example.lambda_aaa.model.Photo
 import com.example.lambda_aaa.model.Role
 import com.example.lambda_aaa.model.UserProfile
 import com.google.firebase.Firebase
@@ -15,6 +17,7 @@ class ProfileController (private val user: UserProfile) {
 
     private val db = Firebase.firestore
     private val usersCollection = db.collection("users")
+    private val imageRepo = ImageRepository()
 
     fun getUserName(): String {
         return user.name
@@ -64,6 +67,14 @@ class ProfileController (private val user: UserProfile) {
         user.updateEmail(newEmail)
         user.updatePhone(newPhone)
         user.updatePhoto(newPhoto)
+
+        val newPhotoDoc = Photo(url = newPhoto)
+
+        imageRepo.uploadImage(image = newPhotoDoc) {success, msg ->
+            if (!success) {
+                Log.e("Image Upload Error", "Unable to upload new image: $msg")
+            }
+        }
 
         val newInfo = mapOf(
             "name" to newName,
@@ -137,6 +148,7 @@ class ProfileController (private val user: UserProfile) {
             .addOnFailureListener { e ->
                 Log.e("Profile Deletion Error", "Failed to delete profile", e)
             }
+
     }
 
 }
