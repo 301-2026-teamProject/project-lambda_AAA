@@ -306,7 +306,7 @@ fun EntrantProfileView(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        profileControl.deleteProfile(localContext)
+                        profileControl.deleteProfileContent(localContext, true)
                         closePrompt()
                     },
                 ) {

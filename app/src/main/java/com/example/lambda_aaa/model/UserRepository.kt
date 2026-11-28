@@ -1,5 +1,6 @@
 package com.example.lambda_aaa.model
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -7,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
@@ -68,6 +70,28 @@ class UserRepository {
             return
         }
         onResult(true, profiles, null)
+    }
+
+    fun updateProfile(profile: UserProfile, profileID: String, onResult: (Boolean, String?) -> Unit) {
+        val docRef = usersRef.document(profileID)
+        Log.w("Listener", "ID: ${profile.uid}")
+        docRef.get()
+            .addOnSuccessListener { snapshot ->
+                if (!snapshot.exists()) {
+                    onResult(false, "Profile does not exist.")
+                    return@addOnSuccessListener
+                }
+                val fields = try {
+                    ProfileFirestoreMapper.encode(profile)
+                } catch (e: RuntimeException) {
+                    onResult(false, e.message)
+                    return@addOnSuccessListener
+                }
+                docRef.set(fields)
+                    .addOnSuccessListener { onResult(true, null) }
+                    .addOnFailureListener { e -> onResult(false, e.message) }
+            }
+            .addOnFailureListener { e -> onResult(false, e.message) }
     }
 
     // get campsite details and also used in campsite information editing

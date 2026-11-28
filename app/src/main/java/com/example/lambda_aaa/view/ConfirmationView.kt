@@ -1,5 +1,6 @@
 package com.example.lambda_aaa.view
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +65,8 @@ fun ConfirmationView(
 
     var inputName by remember { mutableStateOf( "No Name Found") }
     var adminReason by remember { mutableStateOf( "$inputType violates promotional-content policy.") }
+    var subLabel1 by remember { mutableStateOf( "N/A") }
+    var subLabel2 by remember { mutableStateOf( "N/A") }
     var inputCampsite: Campsite? = null
     var inputUser: UserProfile? = null
     val localContext = LocalContext.current
@@ -74,6 +77,14 @@ fun ConfirmationView(
                 if (boolCheck) {
                     inputCampsite = campsite
                     inputName = campsite!!.name
+                    userRepo.getProfile(campsite.ownerId) { boolCheck, profile, _ ->
+                        subLabel1 = if (boolCheck) {
+                            "Owner: " + (profile?.name ?: "(Not Found)")
+                        } else {
+                            "Owner: (Not Found)"
+                        }
+                    }
+                    subLabel2 = "Address: " + campsite.address
                 }
             }
         }
@@ -82,6 +93,8 @@ fun ConfirmationView(
                 if (boolCheck) {
                     inputUser = profile
                     inputName = profile!!.name
+                    subLabel1 = "Roles: " + profile.roles.joinToString(separator = ", ")
+                    subLabel2 = "ID: " + profile.uid
                 }
             }
         }
@@ -171,7 +184,15 @@ fun ConfirmationView(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Placeholder",
+                            text = subLabel1,
+                            fontSize = 12.sp,
+                            color = SubText
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            text = subLabel2,
                             fontSize = 12.sp,
                             color = SubText
                         )
@@ -282,7 +303,13 @@ fun ConfirmationView(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Surface(
-                        onClick = { },
+                        onClick = {
+                            val userController = ProfileController(inputUser!!)
+                            userController.deleteProfileContent(localContext, false)
+                            inputUser!!.banCheck = adminReason
+                            userRepo.updateProfile(inputUser!!, inputUser!!.uid) { boolCheck, message -> if (!boolCheck) Log.e("Error", message!!)}
+                            onBack()
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(41.dp),
@@ -311,12 +338,12 @@ fun ConfirmationView(
                         when (inputType) {
                             "Campsite" -> {
                                 val campsiteController = CampsiteManagementController(cid = inputCampsite!!.cid, uid = inputCampsite!!.ownerId, isNew = false, repository = campsiteRepo, context = localContext)
-                                campsiteController.deleteCampsite(inputCampsite!!) { message -> }
+                                campsiteController.deleteCampsite(inputCampsite!!) { _ -> }
                                 onBack()
                             }
                             "Profile" -> {
                                 val userController = ProfileController(inputUser!!)
-                                userController.deleteProfile(localContext)
+                                userController.deleteProfileContent(localContext, true)
                                 onBack()
                             }
                             else -> {

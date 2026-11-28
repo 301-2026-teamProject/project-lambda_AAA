@@ -37,6 +37,7 @@ class SearchController(
 
     fun fetchCampsites() {
         /* also get lottery of this campsite */
+        campsiteRepository.refresh()
         campsiteRepository.getAllCampsites { success, campsites, msg ->
             if (success) {
                 this.campsites = campsites
@@ -52,6 +53,7 @@ class SearchController(
     }
 
     fun fetchProfiles() {
+        userRepository?.refresh()
         userRepository?.getAllProfiles { success, profiles, msg ->
             if (success) {
                 this.profiles = profiles

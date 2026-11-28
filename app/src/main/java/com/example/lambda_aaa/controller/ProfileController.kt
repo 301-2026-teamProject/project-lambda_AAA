@@ -93,8 +93,9 @@ class ProfileController (private val user: UserProfile) {
      *
      * @param context the localContext that CampsiteManagementController uses
      */
-    fun deleteProfile(
-        context: Context
+    fun deleteProfileContent(
+        context: Context,
+        deleteProfileCheck: Boolean = false
     ) {
         if (user.roles.contains(Role.OWNER)) { // If the user is an owner...
             val campsiteRepo = CampsiteRepository()
@@ -104,12 +105,13 @@ class ProfileController (private val user: UserProfile) {
                     campsiteList = campsites
                 }
             }
-            for (campsite in campsiteList) { //... and delete the Owners campsites (since we're deleting their profile)
+            for (campsite in campsiteList) { // so we delete the Owners campsites
                 if (campsite.ownerId == user.uid) {
                     val campsiteController = CampsiteManagementController(cid = campsite.cid, uid = campsite.ownerId, isNew = false, repository = campsiteRepo, context = context)
                     campsiteController.deleteCampsite(campsite) { onFail -> Log.e("Campsite Deletion Error", onFail)}
                 }
             }
+            campsiteRepo.close()
         }
 
         if (user.roles.contains(Role.ENTRANT)) { // If the user is an entrant...
@@ -125,18 +127,21 @@ class ProfileController (private val user: UserProfile) {
             }
         }
 
-        usersCollection.whereEqualTo("deviceId", user.deviceId).limit(1)
-            .get()
-            .addOnSuccessListener { match ->
+        if (deleteProfileCheck) {
+            usersCollection.whereEqualTo("deviceId", user.deviceId).limit(1)
+                .get()
+                .addOnSuccessListener { match ->
 
-                if (!match.isEmpty) {
-                    match.documents[0].reference.delete()
+                    if (!match.isEmpty) {
+                        match.documents[0].reference.delete()
+                    }
+
+                }
+                .addOnFailureListener { e ->
+                    Log.e("Profile Deletion Error", "Failed to delete profile", e)
                 }
 
-            }
-            .addOnFailureListener { e ->
-                Log.e("Profile Deletion Error", "Failed to delete profile", e)
-            }
+        }
     }
 
 }
