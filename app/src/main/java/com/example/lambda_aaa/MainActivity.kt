@@ -1,6 +1,11 @@
 // Defines the Android entry point and the initial Compose application shell.
 package com.example.lambda_aaa
 
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.lambda_aaa.model.BookingViewModel
+import com.example.lambda_aaa.view.BookingScreen
 import android.os.Bundle
 import android.util.Log
 import android.net.Uri
@@ -273,11 +278,31 @@ fun CampsiteReservationApp(
                         onRate = { campsiteId -> navController.navigate("EntrantReviewCampsite/$campsiteId")},
                         onClickAdminRating = { navController.navigate("EntrantRatingView_${Uri.encode(cid)}") },
                     ) }
-                composable("EntrantLottery") { EntrantLotteryView() }
+                composable("EntrantLottery") {
+                    EntrantLotteryView(userId = currentUser.uid, onOpenBooking = { lotteryId ->
+                        navController.navigate("Booking/${Uri.encode(lotteryId)}")
+                    })
+                }
+                composable("Booking/{lotteryId}", arguments = listOf(navArgument("lotteryId") { type = NavType.StringType })) { entry ->
+                    val lotteryId = entry.arguments?.getString("lotteryId") ?: return@composable
+                    val bookingViewModel = viewModel<BookingViewModel>(
+                        key = "booking-$lotteryId-${currentUser.uid}",
+                        factory = viewModelFactory {
+                            initializer { BookingViewModel(lotteryId, currentUser.uid) }
+                        }
+                    )
+                    BookingScreen(bookingViewModel,
+                        onBack = { navController.popBackStack() },
+                        onTrips = {
+                            selectedTab = "EntrantTrips"
+                            navController.navigate("EntrantTrips") { popUpTo("Booking/{lotteryId}") { inclusive = true } }
+                        })
+                }
                 composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
                 composable("Profile") { EntrantProfileView(navController, profileController) }
                 composable("EntrantNotifications") {
-                    NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() })
+                    NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() },
+                        onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") })
                 }
                 composable("EntrantMessage") {
                     val messagingController = remember { MessagingController(currentUser.uid, Role.ENTRANT, messagingRepo) }
