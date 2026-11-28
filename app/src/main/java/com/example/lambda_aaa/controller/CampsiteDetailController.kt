@@ -7,6 +7,7 @@ import com.example.lambda_aaa.model.*
 import com.example.lambda_aaa.model.detail.CampsiteDetailDataSource
 import com.example.lambda_aaa.model.detail.FirestoreCampsiteDetailDataSource
 import java.time.LocalDate
+import androidx.compose.runtime.mutableDoubleStateOf
 
 enum class LotteryJoinPhase { CHECKING, READY, JOINING, JOINED, NOT_OPEN, CLOSED, UNAVAILABLE, FULL, ERROR, FINISHED }
 data class LotteryJoinState(val phase: LotteryJoinPhase, val message: String? = null)
@@ -69,12 +70,13 @@ class CampsiteDetailController(
     private val entryRequests = mutableMapOf<String, Int>()
     private val pendingJoins = mutableSetOf<String>()
     private var lastDate = today()
+    var avgRating by mutableDoubleStateOf(0.0)
+    var loadRatingSuccess by mutableStateOf(true)
+    var loadRatingErrorMessage by mutableStateOf<String?>(null)
 
 
     /**
-     * fetch campsite; actually this method doesn't retrieve lottery since the function is delegated
-     * to another method fetchLotteries(), but changing the name of this function will affect other
-     * functions and will be a lot of work.
+     * fetch campsite and lotteries
      *
      * @return the campsite if query match; null otherwise
      */
@@ -93,6 +95,7 @@ class CampsiteDetailController(
             if (request != campsiteRequest) return@getCampsite
             if (success && loaded != null) {
                 campsite = loaded
+                fetchRatings()
                 fetchLotteries()
             } else errorMessage = if (success) "Campsite does not exist."
                 else "Could not load campsite. Check your connection and try again."
@@ -120,6 +123,20 @@ class CampsiteDetailController(
             lotteriesLoading = false
             joinStates = emptyMap()
             if (entrantEnabled) lotteries.forEach { refreshEntry(it.id) }
+        }
+    }
+
+    fun fetchRatings() {
+        campsite?.let { campsite ->
+            data.getRatings(campsite.cid) { success, ratings, msg ->
+                if (success) {
+                    loadRatingSuccess = true
+                    avgRating = ratings.map { it.stars }.average()
+                } else {
+                    loadRatingSuccess = false
+                    loadRatingErrorMessage = msg
+                }
+            }
         }
     }
 

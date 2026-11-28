@@ -120,7 +120,6 @@ private val OwnerTabs = listOf(
     ScreenTabs("OwnerLottery", "Lotteries", Icons.Filled.ConfirmationNumber),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
 )
-
 private val AdminTabs = listOf(
     ScreenTabs("AdminDashboard", "Home", Icons.Outlined.Dashboard),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
@@ -161,7 +160,7 @@ fun CampsiteReservationApp(
     ) }
     val notificationRepo = remember { NotificationRepository() }
 
-    var installationId by remember {mutableStateOf("")}
+    var installationId by remember { mutableStateOf("")}
     var identifiedUser by remember { mutableStateOf(false) }
     var currentUser by remember {mutableStateOf(
         UserProfile(
@@ -193,7 +192,7 @@ fun CampsiteReservationApp(
 
         try {
 
-            val result =  Firebase.firestore.collection("users")
+            val result = Firebase.firestore.collection("users")
                 .whereEqualTo("deviceId", installationId)
                 .get()
                 .await()
@@ -296,7 +295,15 @@ fun CampsiteReservationApp(
                     val campsiteId = entry.arguments?.getString("campsiteId")
 
                     if (campsiteId != null) {
-                        EntrantRatingView(name = currentUser.name, onCancel = { navController.popBackStack() }, campsiteId)
+                        EntrantRatingView(
+                            name = currentUser.name,
+                            onCancel = { navController.popBackStack() },
+                            campsiteId = campsiteId,
+                            controller = AdminRatingController(
+                                cid = campsiteId,
+                                repository = campsiteRepo
+                            )
+                        )
                     }
                 }
 

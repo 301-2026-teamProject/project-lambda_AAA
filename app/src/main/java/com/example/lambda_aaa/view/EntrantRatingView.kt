@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.lambda_aaa.controller.AdminRatingController
+import com.example.lambda_aaa.controller.CampsiteManagementController
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.Rating
 
@@ -57,7 +59,8 @@ import com.example.lambda_aaa.model.Rating
 fun EntrantRatingView (
     name: String,
     onCancel: () -> Unit,
-    campsiteId: String
+    campsiteId: String,
+    controller: AdminRatingController
 ) {
     val campsiteDB = remember { CampsiteRepository() }
     var campsiteName by remember { mutableStateOf("") }
@@ -180,9 +183,8 @@ fun EntrantRatingView (
 
                         TextButton(
                             onClick = {
-
                                 val newRating = Rating(name = name, stars = campScore, feedback = userReview)
-                                campsiteDB.addCampsiteRating(newRating, campsiteId) {success, msg ->
+                                controller.addRating(newRating, campsiteId) { success, msg ->
                                     if (success) {
                                         onCancel()
                                     } else {

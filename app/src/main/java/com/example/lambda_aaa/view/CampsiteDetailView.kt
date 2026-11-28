@@ -158,7 +158,7 @@ internal fun CampsiteDetailContent(
                             Text(campsite.name, color = Color.White, style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                             Text(campsite.address.ifBlank { stringResource(R.string.location_unavailable) }, color = Color.White)
-                            Text(ratingText(campsite), color = Color.White)
+                            Text(ratingText(campsite = campsite), color = Color.White)
                         }
                     }
                 }
