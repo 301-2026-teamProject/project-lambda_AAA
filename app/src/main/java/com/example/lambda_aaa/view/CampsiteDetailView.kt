@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun CampsiteDetailView(
@@ -47,7 +48,9 @@ fun CampsiteDetailView(
     onBack: () -> Unit,
     onEdit: (() -> Unit)? = null,
     onLotteryUpdate: ((Lottery) -> Unit)? = null,
-    onOpenWaitlist: ((String) -> Unit)? = null
+    onOpenWaitlist: ((String) -> Unit)? = null,
+    onRate: (String) -> Unit,
+    onClickAdminRating: (String) -> Unit,
 ) {
     LaunchedEffect(campsiteDetailController, onEdit == null) {
         campsiteDetailController.fetchCampsiteAndLottery()
@@ -79,7 +82,9 @@ fun CampsiteDetailView(
         onLeave = campsiteDetailController::leaveLottery,
         onRetryEntry = campsiteDetailController::refreshEntry,
         onLotteryUpdate = onLotteryUpdate,
-        onOpenWaitlist = onOpenWaitlist
+        onOpenWaitlist = onOpenWaitlist,
+        onRate = onRate,
+        onClickAdminRating = onClickAdminRating,
     )
 }
 
@@ -105,7 +110,9 @@ internal fun CampsiteDetailContent(
     onLeave: (String) -> Unit = {},
     onRetryEntry: (String) -> Unit = {},
     onLotteryUpdate: ((Lottery) -> Unit)? = {},
-    onOpenWaitlist: ((String) -> Unit)? = null
+    onOpenWaitlist: ((String) -> Unit)? = null,
+    onRate: (String) -> Unit,
+    onClickAdminRating: (String) -> Unit,
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -169,6 +176,49 @@ internal fun CampsiteDetailContent(
                 DetailSection(stringResource(R.string.description), campsite.description)
                 DetailSection(stringResource(R.string.rules_and_policy), campsite.rulesAndPolicy)
                 DetailSection(stringResource(R.string.cancellation_policy), campsite.cancellationPolicy)
+
+                Surface(
+                    onClick = { onClickAdminRating(campsite.cid) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(41.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, BorderColor)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        Text(
+                            text = "View Related Ratings/Reviews",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = HeaderColor
+                        )
+                    }
+                }
+                // Button to go to EntrantRatingView
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = AddGreen,
+                        border = BorderStroke(1.dp, BorderColor),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = { onRate(campsite.cid) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.Transparent,
+                                contentColor = Color.White
+                            )
+                        ) { Text("Rate Campsite") }
+                    }
+                }
+
                 CampsiteLotteriesSection(
                     lotteries, lotteriesLoading, lotteriesFailed, onRetryLotteries,
                     showJoinActions, joinStates, identityLoading, identityFailed,
@@ -195,6 +245,7 @@ internal fun CampsiteDetailContent(
                         Text(stringResource(R.string.view_on_map))
                     }
                 }
+
                 var showQr by remember { mutableStateOf(false) }
                 val hasQr = !campsite.imageUrl.isNullOrBlank() && campsite.imageUrl!!.startsWith("data:image/")
                 onEdit?.let { edit ->

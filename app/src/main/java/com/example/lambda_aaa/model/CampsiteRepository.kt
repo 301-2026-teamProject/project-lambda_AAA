@@ -1,5 +1,6 @@
 package com.example.lambda_aaa.model
 
+import com.google.firebase.firestore.toObjects
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -150,8 +151,8 @@ class CampsiteRepository {
     }
 
     fun getCampsites(
-    ids: Collection<String>,
-    done: (Map<String, Campsite>) -> Unit
+        ids: Collection<String>,
+        done: (Map<String, Campsite>) -> Unit
     ) {
         if (ids.isEmpty()) {
             done(emptyMap())
@@ -165,5 +166,51 @@ class CampsiteRepository {
                 if (--remaining == 0) done(found)
             }
         }
+    }
+
+    /**
+     * Adds a rating of a campsite to the Firestore subcollection
+     *
+     * @param rating the rating that was given to the campsite
+     * @param campsiteId the unique ID identifying the campsite that was reviewed
+     * @param onResult the lambda handling the result of the database interaction
+     */
+    fun addCampsiteRating(
+        rating: Rating,
+        campsiteId: String,
+        onResult: (Boolean, String?) -> Unit
+    ) {
+        campsitesRef.document(campsiteId)
+            .collection("ratings")
+            .add(rating)
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.message ) }
+
+    }
+
+    fun getCampsiteRatings(
+        campsiteId: String,
+        onResult: (Boolean, List<Rating>, String?) -> Unit
+    ) {
+        campsitesRef.document(campsiteId)
+            .collection("ratings")
+            .get()
+            .addOnSuccessListener { ratingListSnapshot ->
+                val ratingList = ratingListSnapshot.toObjects<Rating>()
+                onResult(true, ratingList, null) }
+            .addOnFailureListener { e -> onResult(false, listOf(), e.message) }
+    }
+
+    fun removeCampsiteRatings(
+        cid: String,
+        rid: String,
+        onResult: (Boolean, String?) -> Unit,
+    ) {
+        campsitesRef.document(cid)
+            .collection("ratings")
+            .document(rid)
+            .delete()
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.message) }
     }
 }

@@ -61,12 +61,14 @@ import com.example.lambda_aaa.model.UserProfile
 import com.example.lambda_aaa.ui.theme.CampsiteReservationTheme
 import com.example.lambda_aaa.view.EntrantDashboardView
 import com.example.lambda_aaa.view.EntrantProfileView
+import com.example.lambda_aaa.view.TripsView
 import com.example.lambda_aaa.view.LotteryWaitlistView
 import com.google.firebase.installations.FirebaseInstallations
 import kotlinx.coroutines.tasks.await
 import com.example.lambda_aaa.model.LotteryRepository
 import androidx.compose.material.icons.filled.Email
 import com.example.lambda_aaa.controller.AdminNotificationController
+import com.example.lambda_aaa.controller.AdminRatingController
 import com.example.lambda_aaa.controller.MessagingController
 import com.example.lambda_aaa.controller.SearchController
 import com.example.lambda_aaa.model.EntryRepository
@@ -87,10 +89,12 @@ import com.example.lambda_aaa.view.ModerationView
 import com.example.lambda_aaa.view.OwnerLotteryView
 import com.example.lambda_aaa.model.UserRepository
 import com.example.lambda_aaa.view.BanNoticeScreen
+import com.example.lambda_aaa.view.EntrantRatingView
 import com.example.lambda_aaa.view.OwnerCampsiteView
 import com.example.lambda_aaa.view.OwnerCampsiteReservationsView
+import com.example.lambda_aaa.view.QrScreenView
 import com.google.firebase.auth.auth
-import java.security.acl.Owner
+import com.example.lambda_aaa.view.AdminRatingView
 
 // ids for testing before identification is fixed
 private const val OWNER_ID = "1hQDbywHu0OqUQ0TGWwE"   // owner id
@@ -211,6 +215,7 @@ fun CampsiteReservationApp(
     }
 
     if (identifiedUser && currentUser.banCheck == null) {
+        Log.d("Check my uid", "Your uid is: ${currentUser.uid}")
 
         var selectedMenu = if (currentUser.roles.contains(Role.ADMIN)) AdminTabs else if (currentUser.roles.contains(Role.OWNER)) OwnerTabs else EntrantTabs
         val profileController = ProfileController(currentUser)
@@ -262,10 +267,14 @@ fun CampsiteReservationApp(
                 composable("campsite/{cid}", arguments = listOf(navArgument("cid") { type = NavType.StringType })) { entry ->
                     val cid = entry.arguments?.getString("cid") ?: return@composable
                     val controller = remember(cid, campsiteRepo) { CampsiteDetailController(cid, campsiteRepo) }
-                    CampsiteDetailView(controller, onBack = { navController.popBackStack() })
-                }
+                    CampsiteDetailView(
+                        controller,
+                        onBack = { navController.popBackStack() },
+                        onRate = { campsiteId -> navController.navigate("EntrantReviewCampsite/$campsiteId")},
+                        onClickAdminRating = { navController.navigate("EntrantRatingView_${Uri.encode(cid)}") },
+                    ) }
                 composable("EntrantLottery") { EntrantLotteryView() }
-                composable("EntrantTrips") { EntrantProfileView(navController, profileController) }
+                composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
                 composable("Profile") { EntrantProfileView(navController, profileController) }
                 composable("EntrantNotifications") {
                     NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() })
@@ -278,10 +287,24 @@ fun CampsiteReservationApp(
                     })
                 }
 
+                composable("EntrantQrScanner") { QrScreenView(navController) }
+
+                composable(
+                    route = "EntrantReviewCampsite/{campsiteId}",
+                    arguments = listOf(navArgument("campsiteId") {type = NavType.StringType })
+                ) { entry ->
+                    val campsiteId = entry.arguments?.getString("campsiteId")
+
+                    if (campsiteId != null) {
+                        EntrantRatingView(name = currentUser.name, onCancel = { navController.popBackStack() }, campsiteId)
+                    }
+                }
+
                 composable("OwnerHome") {
                     //replaced with currentUser.uid, and added onOpenWaitlist arg to pass
                     com.example.lambda_aaa.view.CampsiteReservationApp(
                         uid = currentUser.uid,
+                        name = currentUser.name,
                         onOpenWaitlist = { selectedLotteryId ->
                             navController.navigate("OwnerLotteryWaitlist/$selectedLotteryId")
                         },
@@ -368,15 +391,37 @@ fun CampsiteReservationApp(
                 composable("ConfirmationView_{type}-{id}", arguments = listOf(navArgument("type") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })) { entry ->
                     val type = entry.arguments?.getString("type") ?: return@composable
                     val id = entry.arguments?.getString("id") ?: return@composable
-                    ConfirmationView(navController, type, id, campsiteRepo, userRepo, onBack = {
-                        searchRepo.refresh()
-                        navController.navigate("ModerationView_${Uri.encode(type)}")
+                    ConfirmationView(navController, type, id, campsiteRepo, userRepo,
+                        onClickAdminRating = { navController.navigate("AdminRatingView_${Uri.encode(id)}") },
+                        onBack = {
+                            searchRepo.refresh()
+                            navController.navigate("ModerationView_${Uri.encode(type)}")
                     })
                 }
 
                 composable("AdminNotificationLogs") { AdminNotificationView(
                     adminNotificationController = AdminNotificationController(notificationRepo)
                 ) { navController.popBackStack() }
+                }
+
+                composable("AdminRatingView_{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                    val cid = entry.arguments?.getString("id") ?: return@composable
+                    AdminRatingView(
+                        controller = AdminRatingController(cid = cid, repository = campsiteRepo),
+                        admin = true,
+                    ) {
+                        navController.popBackStack()
+                    }
+                }
+
+                composable("EntrantRatingView_{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                    val cid = entry.arguments?.getString("id") ?: return@composable
+                    AdminRatingView(
+                        controller = AdminRatingController(cid = cid, repository = campsiteRepo),
+                        admin = false,
+                    ) {
+                        navController.popBackStack()
+                    }
                 }
             }
         }
