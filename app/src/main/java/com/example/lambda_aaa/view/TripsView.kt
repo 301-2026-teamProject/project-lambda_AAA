@@ -1,0 +1,172 @@
+package com.example.lambda_aaa.view
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.lambda_aaa.model.Reservation
+import com.example.lambda_aaa.model.ReservationRepository
+import com.example.lambda_aaa.model.OwnerReservations
+
+@Composable
+fun TripsView(entrantUid: String) {
+    var selected by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reservations by remember { mutableStateOf<OwnerReservations?>(null) }
+    val repo = remember { ReservationRepository() }
+    LaunchedEffect(entrantUid) {
+        repo.getEntrantReservations(entrantUid) { success, ownerRes, msg ->
+            loading = false
+            if (success) {
+                reservations = ownerRes
+            } else {
+                error = msg ?: "Failed to load reservations."
+            }
+        }
+    }
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Background,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Background)
+                .padding(innerPadding)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Tab(
+                        text = "Active reservations",
+                        selected = selected == 0,
+                        onClick = { selected = 0 },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Tab(
+                        text = "Past reservations",
+                        selected = selected == 1,
+                        onClick = { selected = 1 },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            HorizontalDivider(color = BorderColor, thickness = 1.dp)
+            when {
+                loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    Text(error!!, color = MaterialTheme.colorScheme.error)
+                }
+                else -> {
+                    val list = if (selected == 0) reservations?.active.orEmpty() else reservations?.past.orEmpty()
+                    if (list.isEmpty()) {
+                        Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
+                            Text(
+                                text = if (selected == 0) "No active reservations found." else "No past reservations found.",
+                                color = SubText,
+                                fontSize = 14.sp
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(list) { reservation ->
+                                Card(reservation)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun Tab(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(42.dp)
+            .clickable { onClick() },
+        color = if (selected) SelectColor else Color.White,
+        contentColor = if (selected) Color.White else HeaderColor,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, if (selected) SelectColor else BorderColor)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+            )
+        }
+    }
+}
+@Composable
+private fun Card(reservation: Reservation) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, BorderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Campsite: ${reservation.campsiteId}",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HeaderColor
+                )
+                Surface(
+                    color = FilterSelectColor,
+                    shape = RoundedCornerShape(50.dp)
+                ) {
+                    Text(
+                        text = reservation.status.name,
+                        fontSize = 11.sp,
+                        color = HeaderColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Text(
+                text = "Dates: ${reservation.period.start} – ${reservation.period.end}",
+                fontSize = 12.sp,
+                color = SubText
+            )
+        }
+    }
+}
