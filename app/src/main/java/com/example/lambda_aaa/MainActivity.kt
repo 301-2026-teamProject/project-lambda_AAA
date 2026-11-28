@@ -148,7 +148,7 @@ fun CampsiteReservationApp(
     val lotteryRepo = remember { LotteryRepository() }
     DisposableEffect(lotteryRepo) { onDispose { lotteryRepo.close() } }
     val entryRepo = remember { EntryRepository() }
-    val userProfilesRepo = remember { UserProfilesRepository() }
+    //val userProfilesRepo = remember { UserProfilesRepository() }
     val userRepo = remember { UserRepository() }
     DisposableEffect(userRepo) { onDispose { userRepo.close() } }
     val searchRepo = remember { SearchController( campsiteRepo, userRepo ) }
