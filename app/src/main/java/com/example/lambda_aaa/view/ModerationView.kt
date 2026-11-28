@@ -50,7 +50,7 @@ import com.example.lambda_aaa.model.UserProfile
 fun ModerationView (
     navController: NavController,
     repo: SearchController,
-    browseStartOption: String = "Campsites",
+    browseStartOption: String = "Campsite",
     selfID: String = "",
     onBack: () -> Unit = {},
     onCardClick: (String, String) -> Unit,
@@ -66,6 +66,11 @@ fun ModerationView (
     repo.filterCampsite(searchQuery, null, null, null, null) // Runs every time the values change, letting us dynamically filter things
     repo.filterProfiles(searchQuery) // Runs every time the values change, letting us dynamically filter things
 
+    if (browseOption == "Campsite") {
+        listSizeDisplay = filteredCampsites.size
+    } else if (browseOption == "Profile") {
+        listSizeDisplay = filteredProfiles.size
+    }
 
     Column(
         modifier = Modifier
@@ -162,7 +167,7 @@ fun ModerationView (
                 // Not LazyColumn because the screen is already scrollable
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (browseOption) {
-                        "Campsites" -> {
+                        "Campsite" -> {
                             listSizeDisplay = filteredCampsites.size
                             filteredCampsites.forEach { campsite ->
                                 val idMatch: UserProfile? = listedProfiles.firstOrNull { it.uid == campsite.ownerId }
@@ -173,7 +178,7 @@ fun ModerationView (
                                 )
                             }
                         }
-                        "Profiles" -> {
+                        "Profile" -> {
                             listSizeDisplay = filteredProfiles.size
                             val finalProfiles = listedProfiles.filter { profile ->
                                 val matchSearch = (profile.uid != selfID) // Checks if the searchbar is empty, or if a profile has part of its text
@@ -285,7 +290,7 @@ private fun TopBar(
                     modifier = Modifier.background(Color.White),
                 ) {
                     // Goes through our list of 'options' (a list) and makes a selectable box for each
-                    listOf("Campsites", "Profiles", "Images").distinct().forEach { option ->
+                    listOf("Campsite", "Profile", "Image").distinct().forEach { option ->
                         DropdownMenuItem(
                             text = { Text(option, fontSize = 13.sp) },
                             onClick = {

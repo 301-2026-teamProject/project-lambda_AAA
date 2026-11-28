@@ -31,7 +31,8 @@ data class UserProfile(
     var roles: ArrayList<Role> = arrayListOf(),
     var notificationsEnabled: Boolean = true,
     var isOwner: Boolean = false,
-    @ServerTimestamp val creationDate: Timestamp? = null
+    @ServerTimestamp val creationDate: Timestamp? = null,
+    var banCheck: String? = null
 ) {
 
     /**

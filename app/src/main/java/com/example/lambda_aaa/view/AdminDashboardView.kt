@@ -154,7 +154,7 @@ fun AdminDashboardView (
                         modifier = Modifier.size(19.dp)
                     )
                 },
-                onClick = { onOpenCard("Campsites") }
+                onClick = { onOpenCard("Campsite") }
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -170,7 +170,7 @@ fun AdminDashboardView (
                         modifier = Modifier.size(19.dp)
                     )
                 },
-                onClick = { onOpenCard("Profiles") }
+                onClick = { onOpenCard("Profile") }
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -186,7 +186,7 @@ fun AdminDashboardView (
                         modifier = Modifier.size(19.dp)
                     )
                 },
-                onClick = { onOpenCard("Images") }
+                onClick = { onOpenCard("Image") }
             )
 
             Spacer(modifier = Modifier.height(16.dp))

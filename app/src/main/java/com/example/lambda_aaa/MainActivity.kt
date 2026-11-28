@@ -88,6 +88,7 @@ import com.example.lambda_aaa.view.EntrantLotteryView
 import com.example.lambda_aaa.view.ModerationView
 import com.example.lambda_aaa.view.OwnerLotteryView
 import com.example.lambda_aaa.model.UserRepository
+import com.example.lambda_aaa.view.BanNoticeScreen
 import com.example.lambda_aaa.view.EntrantRatingView
 import com.example.lambda_aaa.view.OwnerCampsiteView
 import com.example.lambda_aaa.view.OwnerCampsiteReservationsView
@@ -149,7 +150,6 @@ fun CampsiteReservationApp(
     val lotteryRepo = remember { LotteryRepository() }
     DisposableEffect(lotteryRepo) { onDispose { lotteryRepo.close() } }
     val entryRepo = remember { EntryRepository() }
-    val userProfilesRepo = remember { UserProfilesRepository() }
     val userRepo = remember { UserRepository() }
     DisposableEffect(userRepo) { onDispose { userRepo.close() } }
     val searchRepo = remember { SearchController( campsiteRepo, userRepo ) }
@@ -202,10 +202,7 @@ fun CampsiteReservationApp(
             if (result.isEmpty) {
                 currentUser.updateDeviceId(installationId)
                 Firebase.firestore.collection("users").add(currentUser)
-            }
-
-            // Otherwise get user information from database
-            else {
+            } else { // Otherwise get user information from database
                 currentUser = result.documents[0].toObject(UserProfile::class.java)!!
             }
 
@@ -215,10 +212,9 @@ fun CampsiteReservationApp(
             Log.e("Identification Error", "Unable to identify user", e)
         }
 
-
     }
 
-    if (identifiedUser) {
+    if (identifiedUser && currentUser.banCheck == null) {
         Log.d("Check my uid", "Your uid is: ${currentUser.uid}")
 
         var selectedMenu = if (currentUser.roles.contains(Role.ADMIN)) AdminTabs else if (currentUser.roles.contains(Role.OWNER)) OwnerTabs else EntrantTabs
@@ -388,7 +384,7 @@ fun CampsiteReservationApp(
                         repo = searchRepo,
                         browseStartOption = destination,
                         selfID = currentUser.uid,
-                        onBack = { navController.popBackStack() },
+                        onBack = { navController.navigate("AdminDashboard") },
                         onCardClick = { type, id -> navController.navigate("ConfirmationView_${Uri.encode(type)}-${Uri.encode(id)}")}
                     ) }
 
@@ -399,7 +395,7 @@ fun CampsiteReservationApp(
                         onClickAdminRating = { navController.navigate("AdminRatingView_${Uri.encode(id)}") },
                         onBack = {
                             searchRepo.refresh()
-                            navController.popBackStack()
+                            navController.navigate("ModerationView_${Uri.encode(type)}")
                     })
                 }
 
@@ -429,9 +425,25 @@ fun CampsiteReservationApp(
                 }
             }
         }
-    }
+    } else if (identifiedUser) { // I.e. if currentUser.banCheck is NOT null, i.e. they're banned
+        Scaffold(
+            containerColor = Background,
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = "BannedView",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
 
-    else {
+                composable("BannedView") {
+                    BanNoticeScreen(currentUser.banCheck!!)
+                }
+            }
+        }
+
+    } else {
 
         Column (
             modifier = Modifier.fillMaxSize().padding(16.dp),
