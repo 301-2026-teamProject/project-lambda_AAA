@@ -79,6 +79,17 @@ class ReservationRepository(db: FirebaseFirestore = Firebase.firestore) {
             .addOnFailureListener { result(false, null, it.message) }
     }
 
+    // All reservations for an entrant, grouped
+    fun getEntrantReservations(entrantUid: String, result: (Boolean, OwnerReservations?, String?) -> Unit) {
+        reservationRef
+            .whereEqualTo("entrantUID", entrantUid)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                result(true, OwnerReservations.from(snapshot.decode()), null)
+            }
+            .addOnFailureListener { result(false, null, it.message) }
+    }
+
     fun reject(reservationId: String, onResult: (Boolean, String?) -> Unit) =
         updateStatus(reservationId, ReservationStatus.REJECTED, onResult)
 

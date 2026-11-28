@@ -61,6 +61,7 @@ import com.example.lambda_aaa.model.UserProfile
 import com.example.lambda_aaa.ui.theme.CampsiteReservationTheme
 import com.example.lambda_aaa.view.EntrantDashboardView
 import com.example.lambda_aaa.view.EntrantProfileView
+import com.example.lambda_aaa.view.TripsView
 import com.example.lambda_aaa.view.LotteryWaitlistView
 import com.google.firebase.installations.FirebaseInstallations
 import kotlinx.coroutines.tasks.await
@@ -277,7 +278,7 @@ fun CampsiteReservationApp(
                         onClickAdminRating = { navController.navigate("EntrantRatingView_${Uri.encode(cid)}") },
                     ) }
                 composable("EntrantLottery") { EntrantLotteryView() }
-                composable("EntrantTrips") { EntrantProfileView(navController, profileController) }
+                composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
                 composable("Profile") { EntrantProfileView(navController, profileController) }
                 composable("EntrantNotifications") {
                     NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() })
