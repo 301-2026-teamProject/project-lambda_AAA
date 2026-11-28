@@ -200,11 +200,6 @@ fun CampsiteEditorContent(
                         label = { Text("Cancellation policy") }, minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = campsite.ratingAverage.toString(), onValueChange = {},
-                        label = { Text("Rating average") }, readOnly = true, enabled = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
 
                     errorMessage?.let {
                         Text(it, color = MaterialTheme.colorScheme.error)

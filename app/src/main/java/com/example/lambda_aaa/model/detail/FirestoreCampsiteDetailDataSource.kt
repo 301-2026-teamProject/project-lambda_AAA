@@ -77,4 +77,10 @@ class FirestoreCampsiteDetailDataSource(
             return Lottery.fromMap(id, fields)
         }
     }
+
+    override fun getRatings(cid: String, result: (Boolean, List<Rating>, String?) -> Unit) {
+        campsites.getCampsiteRatings(campsiteId = cid) { success, ratings, msg ->
+            result(success, ratings, msg)
+        }
+    }
 }
