@@ -164,7 +164,7 @@ internal fun CampsiteDetailContent(
                             Text(campsite.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                             Text(campsite.address.ifBlank { stringResource(R.string.location_unavailable) }, color = MaterialTheme.colorScheme.onSurface)
-                            Text(ratingText(campsite), color = MaterialTheme.colorScheme.onSurface)
+                            Text(ratingText(campsite = campsite), color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

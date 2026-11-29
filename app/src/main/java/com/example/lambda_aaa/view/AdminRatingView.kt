@@ -49,6 +49,9 @@ import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
 import com.example.lambda_aaa.ui.theme.HeaderColor
 import com.example.lambda_aaa.ui.theme.SubText
+import androidx.compose.runtime.mutableStateOf
+import com.example.lambda_aaa.model.Rating
+import androidx.compose.runtime.getValue
 
 @Composable
 fun AdminRatingView(

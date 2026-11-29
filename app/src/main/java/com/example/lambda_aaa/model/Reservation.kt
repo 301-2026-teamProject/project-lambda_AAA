@@ -24,9 +24,9 @@ class Reservation(
     val ownerId: String,
     val period: DateRange,
     var status: ReservationStatus = ReservationStatus.ACTIVE,
-    val id: String = UUID.randomUUID().toString()
+    val id: String = UUID.randomUUID().toString(),
+    val guestCount: Int? = null
 ) {
-    // "Past" is calculated, never stored
     fun isPast(today: LocalDate = LocalDate.now()): Boolean =
         status == ReservationStatus.ACTIVE && period.end.isBefore(today)
 
@@ -47,7 +47,8 @@ class Reservation(
         "ownerID" to ownerId,
         "start" to period.start.toString(),
         "end" to period.end.toString(),
-        "status" to status.name
+        "status" to status.name,
+        "guestCount" to guestCount
     )
 
     companion object {
@@ -63,7 +64,8 @@ class Reservation(
                 period = DateRange(LocalDate.parse(string("start")), LocalDate.parse(string("end"))),
                 status = runCatching { ReservationStatus.valueOf(string("status")) }
                     .getOrDefault(ReservationStatus.ACTIVE),
-                id = id
+                id = id,
+                guestCount = (fields["guestCount"] as? Number)?.toInt()
             )
         }
     }

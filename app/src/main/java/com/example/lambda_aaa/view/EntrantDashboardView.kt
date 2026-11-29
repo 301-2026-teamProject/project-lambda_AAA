@@ -90,7 +90,7 @@ fun EntrantDashboardView(
     roles: List<Role>,
     onSwitchRole: (Role) -> Unit,
     onCampsiteClick: (String) -> Unit = {},
-    ) {
+) {
 
     val campsiteList = repo.campsites
     val filteredCampsites = repo.filteredCampsites

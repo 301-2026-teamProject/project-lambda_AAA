@@ -4,10 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.lambda_aaa.model.CampsiteRepository
-import com.example.lambda_aaa.model.MessageContact
+import kotlinx.coroutines.CoroutineScope
 import com.example.lambda_aaa.model.Rating
-import com.example.lambda_aaa.model.NotificationType
-import com.example.lambda_aaa.model.Role
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Loads the list of people the current user can message and sends messages to them.
@@ -24,6 +26,7 @@ import com.example.lambda_aaa.model.Role
 class AdminRatingController(
     private val cid: String,
     private val repository: CampsiteRepository,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
     var ratings by mutableStateOf<List<Rating>>(emptyList())
         private set
@@ -31,6 +34,8 @@ class AdminRatingController(
         private set
     var errorMessage by mutableStateOf<String?>(null)
         private set
+
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     init {
         refresh()
@@ -55,8 +60,35 @@ class AdminRatingController(
         rid: String,
         onResult: (Boolean, String?) -> Unit,
     ) {
-        repository.removeCampsiteRatings(cid = cid, rid = rid) { success, msg ->
-            onResult(success, msg)
+        scope.launch(Dispatchers.Main) {
+            repository.removeCampsiteRatings(cid = cid, rid = rid) { success, msg ->
+                if (success) {
+                    refresh()
+                }
+                onResult(success, msg)
+            }
+        }
+    }
+
+    /**
+     * Communicates with database and add rating given rid
+     *
+     * @param newRating rating to be added
+     * @param cid campsite id
+     * @param onResult what to do after result is produced
+     */
+    fun addRating(
+        newRating: Rating,
+        cid: String,
+        onResult: (Boolean, String?) -> Unit,
+    ) {
+        scope.launch(Dispatchers.Main) {
+            repository.addCampsiteRating(rating = newRating, campsiteId = cid) { success, msg ->
+                if (success) {
+                    refresh()
+                }
+                onResult(success, msg)
+            }
         }
     }
 }
