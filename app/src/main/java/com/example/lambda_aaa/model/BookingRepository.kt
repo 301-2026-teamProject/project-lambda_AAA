@@ -2,9 +2,15 @@ package com.example.lambda_aaa.model
 
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.CancellationException
+
+/** The write succeeded; only reading the server-generated confirmation failed. */
+class BookingConfirmationUnavailableException(val reservation: Reservation, cause: Exception) :
+    Exception("Your reservation was saved, but its confirmation could not be refreshed. Please reload the confirmation.", cause)
 
 /** Data shown for a winning entry. A saved reservation also lets the user reopen confirmation. */
 data class BookingOpportunity(
@@ -86,7 +92,7 @@ class BookingRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         // then verify it inside the transaction; every booking increments this shared version.
         val version = versionRef.get(Source.SERVER).await().getLong("version") ?: 0L
         val booked = bookedReservations(campsiteId)
-        return db.runTransaction { transaction ->
+        val reservation = db.runTransaction { transaction ->
             val entry = transaction.get(entryRef)
             val saved = transaction.get(reservationRef)
             require(entry.getString("userId") == userId &&
@@ -120,11 +126,20 @@ class BookingRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             require(isReservable(period, available)) { "Those dates are no longer available. Please choose another stay." }
             val reservation = Reservation(campsiteId, lottery.id, userId, campsite.ownerId,
                 period, id = opportunity.entryId, guestCount = guestCount)
-            transaction.set(reservationRef, reservation.toMap())
+            transaction.set(reservationRef, reservation.toMap() +
+                ("rulesAcceptedAt" to FieldValue.serverTimestamp()))
             transaction.update(entryRef, "status", EntryStatus.BOOKED.name)
             transaction.set(versionRef, mapOf("version" to version + 1, "reservationId" to reservation.id))
             reservation
         }.await()
+        // The transaction result cannot contain the timestamp resolved by the server.
+        return try {
+            val saved = reservationRef.get(Source.SERVER).await()
+            Reservation.fromMap(saved.id, saved.data ?: error("Your reservation could not be found."))
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            throw BookingConfirmationUnavailableException(reservation, e)
+        }
     }
 
     suspend fun decline(entryId: String, userId: String) {

@@ -1,6 +1,7 @@
 package com.example.lambda_aaa
 
 import com.example.lambda_aaa.model.*
+import com.google.firebase.Timestamp
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate
@@ -46,24 +47,26 @@ class BookingValidationTest {
 
     @Test fun reservationHandoffPreservesGuestCountAndExistingFields() {
         val saved = Reservation("camp", "lottery", "guest", "owner", period(1, 4),
-            id = "winning-entry", guestCount = 3)
+            id = "winning-entry", guestCount = 3, rulesAcceptedAt = Timestamp(1_800_000_000, 0))
         val fields = saved.toMap()
-        assertEquals(setOf("id", "campsiteID", "lotteryID", "entrantUID", "ownerID", "start", "end", "status", "guestCount"), fields.keys)
+        assertEquals(setOf("id", "campsiteID", "lotteryID", "entrantUID", "ownerID", "start", "end", "status", "guestCount", "rulesAcceptedAt"), fields.keys)
         assertEquals("2027-05-01", fields["start"])
         assertEquals("2027-05-04", fields["end"])
         assertEquals(3, fields["guestCount"])
         // Firestore reads integer fields as Long, even when Kotlin saved an Int.
         val restored = Reservation.fromMap(saved.id, fields + ("guestCount" to 3L))
         assertEquals(3, restored.guestCount)
+        assertEquals(saved.rulesAcceptedAt, restored.rulesAcceptedAt)
         assertEquals(saved.toMap(), restored.toMap())
     }
 
     @Test fun oldReservationsWithoutGuestCountStillLoad() {
         val saved = Reservation("camp", "lottery", "guest", "owner", period(1, 4), id = "old-entry")
-        val legacyFields = saved.toMap() - "guestCount"
+        val legacyFields = saved.toMap() - "guestCount" - "rulesAcceptedAt"
         val restored = Reservation.fromMap(saved.id, legacyFields)
         assertNull(restored.guestCount)
-        assertEquals(legacyFields, restored.toMap() - "guestCount")
+        assertNull(restored.rulesAcceptedAt)
+        assertEquals(legacyFields, restored.toMap() - "guestCount" - "rulesAcceptedAt")
         assertNull(Reservation.fromMap(saved.id, legacyFields + ("guestCount" to null)).guestCount)
     }
 }

@@ -78,7 +78,9 @@ service cloud.firestore {
       let campsite = get(/databases/$(database)/documents/campsites/$(data.campsiteID)).data;
       let lottery = get(/databases/$(database)/documents/lotteries/$(data.lotteryID)).data;
       let versionPath = /databases/$(database)/documents/reservation_versions/$(data.campsiteID);
-      return data.keys().hasOnly(['id', 'campsiteID', 'lotteryID', 'entrantUID', 'ownerID', 'start', 'end', 'status', 'guestCount'])
+      return data.keys().hasOnly(['id', 'campsiteID', 'lotteryID', 'entrantUID', 'ownerID', 'start', 'end', 'status', 'guestCount', 'rulesAcceptedAt'])
+        && data.rulesAcceptedAt is timestamp
+        && data.rulesAcceptedAt == request.time
         && data.id == id && data.status == 'ACTIVE'
         && data.start is string && data.end is string && data.start < data.end
         && data.campsiteID in lottery.campsiteIDs && data.ownerID == campsite.ownerId

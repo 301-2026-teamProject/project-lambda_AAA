@@ -97,6 +97,9 @@ class BookingViewModel(
             try {
                 val reservation = repository.book(opportunity, userId, campsite.cid, period, state.rulesAccepted, guestCount = guestCount)
                 state = state.copy(saving = false, reservation = reservation)
+            } catch (e: BookingConfirmationUnavailableException) {
+                // Keep confirmation visible and booking disabled after a successful write.
+                state = state.copy(saving = false, reservation = e.reservation, error = e.message)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // Drop the stale selection even when refreshing fails (for example, offline).
