@@ -29,7 +29,7 @@ fun BookingScreen(
     }
     BackHandler(enabled = state.saving) { /* Wait for the server's booking result. */ }
     BookingContent(state, onBack, onTrips, viewModel::load, viewModel::select,
-        viewModel::chooseDates, viewModel::acceptRules, viewModel::book, viewModel::decline)
+        viewModel::chooseDates, viewModel::acceptRules, viewModel::book, viewModel::decline, onGuestCount = viewModel:: changeGuestCount)
 }
 
 @Composable
@@ -42,7 +42,8 @@ fun BookingContent(
     onDates: (LocalDate, LocalDate) -> Unit,
     onRules: (Boolean) -> Unit,
     onBook: () -> Unit,
-    onDecline: () -> Unit
+    onDecline: () -> Unit,
+    onGuestCount: (Int)-> Unit
 ) {
     var showCalendar by rememberSaveable(state.campsite?.cid) { mutableStateOf(false) }
     var showDecline by rememberSaveable { mutableStateOf(false) }
@@ -80,6 +81,27 @@ fun BookingContent(
                         }
                     }
                     state.campsite?.let { campsite ->
+                        Text("Guests: ${state.guestCount}")
+                        Text("Maximum guest: ${campsite.maxOccupancy}")
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)){
+                            OutlinedButton(
+                                onClick = { onGuestCount(state.guestCount -1)},
+                                enabled = !state.saving && state.guestCount > 1
+                            ) { Text("Fewer guests")}
+
+                            OutlinedButton(
+                                onClick = { onGuestCount(state.guestCount + 1)},
+                                enabled = !state.saving && state.guestCount < campsite.maxOccupancy
+                            ) { Text("More guests")}
+
+                        if (state.guestCount !in 1..campsite.maxOccupancy){
+                            Text("Choose a guest count within the campsite's capacity.",
+                                color = MaterialTheme.colorScheme.error)
+                        }
+
+
+                        }
                         Text("Available stays", style = MaterialTheme.typography.titleMedium)
                         Text("Dates are check-in to checkout. Your whole stay must fit within one available range.")
                         when {
@@ -142,6 +164,7 @@ fun ReservationConfirmation(
     Text(campsiteName)
     Text("Check-in: ${reservation.period.start.format(bookingDateFormat)}")
     Text("Checkout: ${reservation.period.end.format(bookingDateFormat)}")
+    Text("Guests: ${reservation.guestCount?.toString()?: "Not recorded"}")
     Text("Reservation ID: ${reservation.id}")
     actions(reservation)
     Button(onClick = onTrips) { Text("View my trips") }
