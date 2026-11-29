@@ -1,14 +1,17 @@
 package com.example.lambda_aaa
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.lambda_aaa.model.*
 import com.example.lambda_aaa.view.BookingContent
 import com.example.lambda_aaa.view.BookingScreen
+import com.example.lambda_aaa.view.ReservationConfirmation
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import kotlinx.coroutines.*
 import kotlinx.coroutines.tasks.await
@@ -66,20 +69,27 @@ class BookingFlowTest {
         val opportunity = repository.load(lottery.id, uid)
         assertEquals(2, opportunity.campsites.size)
         assertEquals(listOf(stay(2, 12)), repository.availableDates(campsites[0], lottery))
-        assertTrue(runCatching { repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), false) }.isFailure)
-        val saved = repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true)
-        val retry = repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true)
+        assertTrue(runCatching { repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), false, guestCount = 3) }.isFailure)
+        val saved = repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true, guestCount = 3)
+        val retry = repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true, guestCount = 2)
         assertEquals(entryId, saved.id)
         assertEquals(saved.id, retry.id)
+        assertEquals(3, saved.guestCount)
+        assertEquals(3, retry.guestCount)
+        assertEquals(3L, db.collection("reservations").document(entryId).get().await().getLong("guestCount"))
         assertEquals("BOOKED", db.collection("lottery_entries").document(entryId).get().await().getString("status"))
         assertEquals(1, db.collection("reservations").whereEqualTo("entrantUID", uid).get().await().size())
-        assertEquals(saved.id, repository.load(lottery.id, uid).reservation?.id)
+        val reopened = repository.load(lottery.id, uid).reservation
+        assertEquals(saved.id, reopened?.id)
+        assertEquals(3, reopened?.guestCount)
         assertEquals(listOf(stay(2, 3), stay(5, 12)), repository.availableDates(campsites[0], lottery))
         val trips = CompletableDeferred<OwnerReservations>()
         ReservationRepository(db).getEntrantReservations(uid) { ok, result, message ->
             if (ok && result != null) trips.complete(result) else trips.completeExceptionally(Exception(message))
         }
-        assertEquals(saved.id, trips.await().active.single().id)
+        val trip = trips.await().active.single()
+        assertEquals(saved.id, trip.id)
+        assertEquals(3, trip.guestCount)
         // Teammate's existing cancellation API releases availability without changing the schema.
         val cancelled = CompletableDeferred<Boolean>()
         ReservationRepository(db).cancel(saved.id) { ok, _ -> cancelled.complete(ok) }
@@ -96,14 +106,14 @@ class BookingFlowTest {
         val repository = BookingRepository(db)
         val opportunities = users.map { repository.load(lottery.id, it) }
         val outcomes = users.indices.map { i -> async {
-            runCatching { repository.book(opportunities[i], users[i], campsites[0].cid, stay(4, 7), true) }
+            runCatching { repository.book(opportunities[i], users[i], campsites[0].cid, stay(4, 7), true, guestCount = 2) }
         } }.awaitAll()
         assertEquals(1, outcomes.count { it.isSuccess })
         assertEquals(1, db.collection("reservations").whereEqualTo("campsiteID", campsites[0].cid).get().await().size())
         val loser = outcomes.indexOfFirst { it.isFailure }
         assertEquals(EntryStatus.SELECTED, repository.load(lottery.id, users[loser]).status)
         // Adjacent checkout/check-in remains valid after the losing entrant refreshes.
-        assertNotNull(repository.book(opportunities[loser], users[loser], campsites[0].cid, stay(7, 9), true))
+        assertNotNull(repository.book(opportunities[loser], users[loser], campsites[0].cid, stay(7, 9), true, guestCount = 2))
     } }
 
     @Test fun invalidRequestsAndDeclinedEntriesCannotCreateReservations() = runBlocking { withTimeout(45_000) {
@@ -113,21 +123,88 @@ class BookingFlowTest {
         val entryId = entry(db, lottery, uid)
         val repository = BookingRepository(db)
         val opportunity = repository.load(lottery.id, uid)
-        assertTrue(runCatching { repository.book(opportunity, "someone-else", campsites[0].cid, stay(3, 5), true) }.isFailure)
-        assertTrue(runCatching { repository.book(opportunity, uid, campsites[0].cid, stay(1, 5), true) }.isFailure)
+        assertTrue(runCatching { repository.book(opportunity, "someone-else", campsites[0].cid, stay(3, 5), true, guestCount = 2) }.isFailure)
+        assertTrue(runCatching { repository.book(opportunity, uid, campsites[0].cid, stay(1, 5), true, guestCount = 2) }.isFailure)
         db.collection("campsites").document(campsites[0].cid).update("rulesAndPolicy", "New policy").await()
-        assertTrue(runCatching { repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true) }.isFailure)
+        assertTrue(runCatching { repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true, guestCount = 2) }.isFailure)
         repository.decline(entryId, uid)
         repository.decline(entryId, uid)
         assertTrue(repository.wonLotteries(uid).isEmpty())
-        assertTrue(runCatching { repository.book(opportunity, uid, campsites[1].cid, stay(3, 5), true) }.isFailure)
+        assertTrue(runCatching { repository.book(opportunity, uid, campsites[1].cid, stay(3, 5), true, guestCount = 2) }.isFailure)
         assertFalse(db.collection("reservations").document(entryId).get().await().exists())
         val waitingUid = UUID.randomUUID().toString()
         entry(db, lottery, waitingUid, "WAITING")
         assertTrue(runCatching { repository.load(lottery.id, waitingUid) }.isFailure)
         // Rules reject a direct write that bypasses the entry/version transaction.
-        val forged = Reservation(campsites[0].cid, lottery.id, uid, campsites[0].ownerId, stay(3, 5))
+        val forged = Reservation(campsites[0].cid, lottery.id, uid, campsites[0].ownerId, stay(3, 5), guestCount = 2)
         assertTrue(runCatching { db.collection("reservations").document(forged.id).set(forged.toMap()).await() }.isFailure)
+    } }
+
+    @Test fun repositoryRejectsInvalidGuestCountsAndRechecksChangedCapacity() = runBlocking { withTimeout(45_000) {
+        val db = database()
+        val (lottery, campsites) = fixture(db)
+        val uid = UUID.randomUUID().toString()
+        val entryId = entry(db, lottery, uid)
+        val repository = BookingRepository(db)
+        val opportunity = repository.load(lottery.id, uid)
+        for (count in listOf(-1, 0, 5)) {
+            val failure = runCatching {
+                repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true, guestCount = count)
+            }.exceptionOrNull()
+            assertTrue("Expected repository rejection for $count guests, got $failure", failure is IllegalArgumentException)
+            assertEquals("Choose between 1 and 4 guests.", failure?.message)
+        }
+        // Keep the already loaded opportunity, but reduce the authoritative capacity.
+        db.collection("campsites").document(campsites[0].cid).update("maxOccupancy", 2).await()
+        val failure = runCatching {
+            repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true, guestCount = 3)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals("Choose between 1 and 2 guests.", failure?.message)
+        assertFalse(db.collection("reservations").document(entryId).get().await().exists())
+        assertEquals("SELECTED", db.collection("lottery_entries").document(entryId).get().await().getString("status"))
+        assertFalse(db.collection("reservation_versions").document(campsites[0].cid).get().await().exists())
+        val saved = repository.book(opportunity, uid, campsites[0].cid, stay(3, 5), true, guestCount = 1)
+        assertEquals(1, saved.guestCount)
+    } }
+
+    @Test fun firestoreRulesRejectInvalidGuestCountsEvenWhenClientValidationIsBypassed() = runBlocking { withTimeout(60_000) {
+        val db = database()
+        val (lottery, campsites) = fixture(db)
+        val uid = UUID.randomUUID().toString()
+        val entryId = entry(db, lottery, uid)
+        val entryRef = db.collection("lottery_entries").document(entryId)
+        val reservationRef = db.collection("reservations").document(entryId)
+        val versionRef = db.collection("reservation_versions").document(campsites[0].cid)
+        val fields = Reservation(campsites[0].cid, lottery.id, uid, campsites[0].ownerId,
+            stay(3, 5), id = entryId, guestCount = 4).toMap()
+
+        // Keep the entry/version protocol valid so only guest-count rules can reject the write.
+        suspend fun writeDirectly(data: Map<String, Any?>) {
+            db.runTransaction { transaction ->
+                val version = transaction.get(versionRef).getLong("version") ?: 0L
+                transaction.set(reservationRef, data)
+                transaction.update(entryRef, "status", "BOOKED")
+                transaction.set(versionRef, mapOf("version" to version + 1, "reservationId" to entryId))
+            }.await()
+        }
+
+        val invalidFields = listOf(fields - "guestCount") +
+            listOf(null, -1, 0, 5, "3", 2.5).map { fields + ("guestCount" to it) }
+        for (invalid in invalidFields) {
+            val failure = runCatching { writeDirectly(invalid) }.exceptionOrNull()
+            assertTrue("Expected Firestore rejection for $invalid, got $failure", failure is FirebaseFirestoreException)
+            assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED,
+                (failure as FirebaseFirestoreException).code)
+            assertFalse(reservationRef.get().await().exists())
+            assertFalse(versionRef.get().await().exists())
+            assertEquals("SELECTED", entryRef.get().await().getString("status"))
+        }
+        // A valid upper-bound count must succeed through the exact same write path.
+        writeDirectly(fields)
+        assertEquals(4L, reservationRef.get().await().getLong("guestCount"))
+        assertEquals("BOOKED", entryRef.get().await().getString("status"))
+        assertEquals(1L, versionRef.get().await().getLong("version"))
     } }
 
     @Test fun userCanChooseCampsiteDatesAcknowledgeRulesAndSeeConfirmation() {
@@ -141,6 +218,12 @@ class BookingFlowTest {
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Pine").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Pine").performClick()
         compose.waitUntil(20_000) { !model.state.datesLoading && model.state.available.isNotEmpty() }
+        compose.onNodeWithText("Fewer guests").performScrollTo().assertIsNotEnabled()
+        repeat(3) { compose.onNodeWithText("More guests").performScrollTo().performClick() }
+        compose.onNodeWithText("Guests: 4").assertExists()
+        compose.onNodeWithText("More guests").assertIsNotEnabled()
+        compose.onNodeWithText("Fewer guests").performClick()
+        compose.onNodeWithText("Guests: 3").assertExists()
         compose.onNodeWithText("Choose dates").performScrollTo().performClick()
         compose.onNodeWithText("Use dates").assertIsNotEnabled()
         // Exercise the date dialog's text-entry mode to avoid locale-specific calendar labels.
@@ -154,7 +237,11 @@ class BookingFlowTest {
         compose.onNodeWithText("Confirm booking").performScrollTo().assertIsEnabled().performClick()
         compose.waitUntil(20_000) { compose.onAllNodesWithText("Reservation confirmed").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Reservation confirmed").assertIsDisplayed()
+        compose.onNodeWithText("Guests: 3").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { assertEquals(model.state.reservation?.id, handoff); assertNotNull(handoff) }
+        compose.runOnIdle { model.load() }
+        compose.waitUntil(20_000) { !model.state.loading && model.state.reservation != null }
+        compose.onNodeWithText("Guests: 3").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun changingCampsiteClearsDatesAndPolicyConsent() {
@@ -174,6 +261,45 @@ class BookingFlowTest {
         }
     }
 
+    @Test fun switchingToSmallerCampsiteRequiresReducingGuestCount() {
+        val db = database()
+        val uid = UUID.randomUUID().toString()
+        val fixture = runBlocking { withTimeout(30_000) {
+            fixture(db).also {
+                entry(db, it.first, uid)
+                db.collection("campsites").document(it.second[1].cid).update("maxOccupancy", 2).await()
+            }
+        } }
+        lateinit var model: BookingViewModel
+        compose.runOnUiThread { model = BookingViewModel(fixture.first.id, uid, BookingRepository(db)) }
+        compose.setContent { BookingScreen(model, onBack = {}, onTrips = {}) }
+        compose.waitUntil(20_000) { !model.state.loading }
+        compose.onNodeWithText("Pine").performClick()
+        compose.waitUntil(20_000) { !model.state.datesLoading }
+        repeat(3) { compose.onNodeWithText("More guests").performScrollTo().performClick() }
+        compose.onNodeWithText("Lake").performScrollTo().performClick()
+        compose.waitUntil(20_000) { !model.state.datesLoading }
+        compose.runOnIdle {
+            model.chooseDates(today.plusDays(3), today.plusDays(5))
+            model.acceptRules(true)
+            assertEquals(4, model.state.guestCount)
+        }
+        compose.onNodeWithText("Choose a guest count within the campsite's capacity.").assertExists()
+        compose.onNodeWithText("Confirm booking").performScrollTo().assertIsNotEnabled()
+        repeat(2) { compose.onNodeWithText("Fewer guests").performScrollTo().performClick() }
+        compose.onNodeWithText("Guests: 2").assertExists()
+        compose.onNodeWithText("Confirm booking").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun oldReservationConfirmationShowsGuestCountNotRecorded() {
+        val original = Reservation("camp", "lottery", "guest", "owner", stay(3, 5))
+        val legacy = Reservation.fromMap(original.id, original.toMap() - "guestCount")
+        compose.setContent {
+            Column { ReservationConfirmation(legacy, "Pine", onTrips = {}) }
+        }
+        compose.onNodeWithText("Guests: Not recorded").assertIsDisplayed()
+    }
+
     @Test fun staleSelectionRefreshesWhenAnotherWinnerBooksFirst() {
         val db = database()
         val uid = UUID.randomUUID().toString()
@@ -190,7 +316,7 @@ class BookingFlowTest {
         compose.runOnIdle { model.chooseDates(today.plusDays(3), today.plusDays(5)); model.acceptRules(true) }
         runBlocking { withTimeout(30_000) {
             repository.book(repository.load(fixture.first.id, otherUid), otherUid,
-                fixture.second[0].cid, stay(3, 5), true)
+                fixture.second[0].cid, stay(3, 5), true, guestCount = 2)
         } }
         compose.runOnIdle { model.book() }
         compose.waitUntil(20_000) { !model.state.saving && !model.state.datesLoading }
@@ -210,7 +336,7 @@ class BookingFlowTest {
             opportunity = BookingOpportunity(lottery, "entry", EntryStatus.SELECTED, listOf(campsite)))
         var declines = 0
         compose.setContent {
-            BookingContent(state, {}, {}, {}, {}, { _, _ -> }, {}, {}, { declines++ })
+            BookingContent(state, {}, {}, {}, {}, { _, _ -> }, {}, {}, { declines++ }, onGuestCount = { _ -> })
         }
         compose.onNodeWithText("Decline opportunity").performScrollTo().performClick()
         compose.onNodeWithText("Keep opportunity").performClick()

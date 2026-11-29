@@ -20,6 +20,7 @@ class BookingValidationTest {
 
     @Test fun confirmRequiresRulesValidDatesAndFinishedLoading() {
         val ready = BookingUiState(loading = false, available = available,
+            campsite = Campsite(cid = "camp", maxOccupancy = 4), guestCount = 2,
             period = period(1, 4), rulesAccepted = true)
         assertTrue(ready.canBook)
         assertFalse(ready.copy(rulesAccepted = false).canBook)
@@ -32,13 +33,37 @@ class BookingValidationTest {
         assertFalse(ready.copy(reservation = Reservation("camp", "lottery", "guest", "owner", period(1, 4))).canBook)
     }
 
-    @Test fun reservationHandoffPreservesExistingSchema() {
-        val saved = Reservation("camp", "lottery", "guest", "owner", period(1, 4), id = "winning-entry")
+    @Test fun confirmRequiresGuestCountWithinSelectedCampsiteCapacity() {
+        val ready = BookingUiState(loading = false, available = available,
+            campsite = Campsite(cid = "camp", maxOccupancy = 4),
+            period = period(1, 4), rulesAccepted = true)
+        for (count in listOf(1, 2, 4)) assertTrue(ready.copy(guestCount = count).canBook)
+        for (count in listOf(-1, 0, 5)) assertFalse(ready.copy(guestCount = count).canBook)
+        assertFalse(ready.copy(campsite = null).canBook)
+        assertFalse(ready.copy(campsite = Campsite(maxOccupancy = 0)).canBook)
+        assertFalse(ready.copy(guestCount = 4, campsite = Campsite(maxOccupancy = 2)).canBook)
+    }
+
+    @Test fun reservationHandoffPreservesGuestCountAndExistingFields() {
+        val saved = Reservation("camp", "lottery", "guest", "owner", period(1, 4),
+            id = "winning-entry", guestCount = 3)
         val fields = saved.toMap()
-        assertEquals(setOf("id", "campsiteID", "lotteryID", "entrantUID", "ownerID", "start", "end", "status"), fields.keys)
+        assertEquals(setOf("id", "campsiteID", "lotteryID", "entrantUID", "ownerID", "start", "end", "status", "guestCount"), fields.keys)
         assertEquals("2027-05-01", fields["start"])
         assertEquals("2027-05-04", fields["end"])
-        val restored = Reservation.fromMap(saved.id, fields)
+        assertEquals(3, fields["guestCount"])
+        // Firestore reads integer fields as Long, even when Kotlin saved an Int.
+        val restored = Reservation.fromMap(saved.id, fields + ("guestCount" to 3L))
+        assertEquals(3, restored.guestCount)
         assertEquals(saved.toMap(), restored.toMap())
+    }
+
+    @Test fun oldReservationsWithoutGuestCountStillLoad() {
+        val saved = Reservation("camp", "lottery", "guest", "owner", period(1, 4), id = "old-entry")
+        val legacyFields = saved.toMap() - "guestCount"
+        val restored = Reservation.fromMap(saved.id, legacyFields)
+        assertNull(restored.guestCount)
+        assertEquals(legacyFields, restored.toMap() - "guestCount")
+        assertNull(Reservation.fromMap(saved.id, legacyFields + ("guestCount" to null)).guestCount)
     }
 }
