@@ -11,6 +11,7 @@ import com.example.lambda_aaa.view.ReservationConfirmation
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import kotlinx.coroutines.*
@@ -76,12 +77,16 @@ class BookingFlowTest {
         assertEquals(saved.id, retry.id)
         assertEquals(3, saved.guestCount)
         assertEquals(3, retry.guestCount)
+        assertNotNull(saved.rulesAcceptedAt)
+        assertEquals(saved.rulesAcceptedAt, retry.rulesAcceptedAt)
+        assertEquals(saved.rulesAcceptedAt, db.collection("reservations").document(entryId).get().await().getTimestamp("rulesAcceptedAt"))
         assertEquals(3L, db.collection("reservations").document(entryId).get().await().getLong("guestCount"))
         assertEquals("BOOKED", db.collection("lottery_entries").document(entryId).get().await().getString("status"))
         assertEquals(1, db.collection("reservations").whereEqualTo("entrantUID", uid).get().await().size())
         val reopened = repository.load(lottery.id, uid).reservation
         assertEquals(saved.id, reopened?.id)
         assertEquals(3, reopened?.guestCount)
+        assertEquals(saved.rulesAcceptedAt, reopened?.rulesAcceptedAt)
         assertEquals(listOf(stay(2, 3), stay(5, 12)), repository.availableDates(campsites[0], lottery))
         val trips = CompletableDeferred<OwnerReservations>()
         ReservationRepository(db).getEntrantReservations(uid) { ok, result, message ->
@@ -90,6 +95,7 @@ class BookingFlowTest {
         val trip = trips.await().active.single()
         assertEquals(saved.id, trip.id)
         assertEquals(3, trip.guestCount)
+        assertEquals(saved.rulesAcceptedAt, trip.rulesAcceptedAt)
         // Teammate's existing cancellation API releases availability without changing the schema.
         val cancelled = CompletableDeferred<Boolean>()
         ReservationRepository(db).cancel(saved.id) { ok, _ -> cancelled.complete(ok) }
@@ -177,7 +183,8 @@ class BookingFlowTest {
         val reservationRef = db.collection("reservations").document(entryId)
         val versionRef = db.collection("reservation_versions").document(campsites[0].cid)
         val fields = Reservation(campsites[0].cid, lottery.id, uid, campsites[0].ownerId,
-            stay(3, 5), id = entryId, guestCount = 4).toMap()
+            stay(3, 5), id = entryId, guestCount = 4).toMap() +
+            ("rulesAcceptedAt" to FieldValue.serverTimestamp())
 
         // Keep the entry/version protocol valid so only guest-count rules can reject the write.
         suspend fun writeDirectly(data: Map<String, Any?>) {

@@ -56,7 +56,12 @@ fun BookingContent(
             state.reservation != null -> {
                 val reservation = state.reservation
                 val campsite = state.opportunity?.campsites?.firstOrNull { it.cid == reservation.campsiteId }
-                ReservationConfirmation(reservation, campsite?.name ?: reservation.campsiteId, onTrips)
+                ReservationConfirmation(reservation, campsite?.name ?: reservation.campsiteId, onTrips,
+                    awaitingConfirmation = state.error != null)
+                state.error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text("Reload confirmation") }
+                }
             }
             state.declined -> {
                 Text("Reservation opportunity declined.")
@@ -157,6 +162,7 @@ fun ReservationConfirmation(
     reservation: Reservation,
     campsiteName: String,
     onTrips: () -> Unit,
+    awaitingConfirmation: Boolean = false,
     actions: @Composable (Reservation) -> Unit = {}
 ) {
     Text(if (reservation.status == ReservationStatus.ACTIVE) "Reservation confirmed" else "Reservation ${reservation.status.name.lowercase()}",
@@ -165,6 +171,7 @@ fun ReservationConfirmation(
     Text("Check-in: ${reservation.period.start.format(bookingDateFormat)}")
     Text("Checkout: ${reservation.period.end.format(bookingDateFormat)}")
     Text("Guests: ${reservation.guestCount?.toString()?: "Not recorded"}")
+    PolicyAcceptanceText(reservation.rulesAcceptedAt, awaitingConfirmation)
     Text("Reservation ID: ${reservation.id}")
     actions(reservation)
     Button(onClick = onTrips) { Text("View my trips") }

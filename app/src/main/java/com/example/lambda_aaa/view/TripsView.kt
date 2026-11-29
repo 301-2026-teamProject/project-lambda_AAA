@@ -174,6 +174,7 @@ private fun Card(reservation: Reservation) {
                 fontSize = 12.sp,
                 color = SubText
             )
+            PolicyAcceptanceText(reservation.rulesAcceptedAt)
         }
     }
 }

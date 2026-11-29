@@ -215,6 +215,7 @@ fun ReservationCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            PolicyAcceptanceText(reservation.rulesAcceptedAt)
         }
     }
 }
