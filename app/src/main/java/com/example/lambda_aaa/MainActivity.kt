@@ -81,12 +81,11 @@ import com.example.lambda_aaa.model.MessagingRepository
 import com.example.lambda_aaa.view.AdminNotificationView
 import com.example.lambda_aaa.view.MessagingView
 import com.example.lambda_aaa.view.NotificationView
-import com.example.lambda_aaa.view.Background
-import com.example.lambda_aaa.view.HeaderColor
-import com.example.lambda_aaa.view.SubText
-import com.example.lambda_aaa.view.BorderColor
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
 import com.example.lambda_aaa.model.NotificationRepository
-import com.example.lambda_aaa.model.UserProfilesRepository
 import com.example.lambda_aaa.view.AdminDashboardView
 import com.example.lambda_aaa.view.ConfirmationView
 import com.example.lambda_aaa.view.EntrantLotteryView
@@ -100,6 +99,13 @@ import com.example.lambda_aaa.view.OwnerCampsiteReservationsView
 import com.example.lambda_aaa.view.QrScreenView
 import com.google.firebase.auth.auth
 import com.example.lambda_aaa.view.AdminRatingView
+import com.example.lambda_aaa.view.theme.LocalThemeController
+import com.example.lambda_aaa.view.theme.ThemeController
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
 
 // ids for testing before identification is fixed
 private const val OWNER_ID = "1hQDbywHu0OqUQ0TGWwE"   // owner id
@@ -125,7 +131,6 @@ private val OwnerTabs = listOf(
     ScreenTabs("OwnerLottery", "Lotteries", Icons.Filled.ConfirmationNumber),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
 )
-
 private val AdminTabs = listOf(
     ScreenTabs("AdminDashboard", "Home", Icons.Outlined.Dashboard),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
@@ -138,8 +143,19 @@ class MainActivity : ComponentActivity() {
         Firebase.firestore
         enableEdgeToEdge()
         setContent {
-            CampsiteReservationTheme {
-                CampsiteReservationApp()
+            val systemDark = isSystemInDarkTheme()
+            val themeController = remember { ThemeController(initialDark = systemDark) }
+
+            CompositionLocalProvider(LocalThemeController provides themeController)
+            {
+                CampsiteReservationTheme(darkTheme = themeController.isDarkMode) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        CampsiteReservationApp()
+                    }
+                }
             }
         }
     }
@@ -166,9 +182,9 @@ fun CampsiteReservationApp(
     ) }
     val notificationRepo = remember { NotificationRepository() }
 
-    var installationId by remember {mutableStateOf("")}
+    var installationId by remember { mutableStateOf("")}
     var identifiedUser by remember { mutableStateOf(false) }
-    var currentUser by remember {mutableStateOf(
+    var currentUser by remember { mutableStateOf(
         UserProfile(
             uid = ALEX_ID,
             name = "Alex Camper",
@@ -198,7 +214,7 @@ fun CampsiteReservationApp(
 
         try {
 
-            val result =  Firebase.firestore.collection("users")
+            val result = Firebase.firestore.collection("users")
                 .whereEqualTo("deviceId", installationId)
                 .get()
                 .await()
@@ -221,10 +237,29 @@ fun CampsiteReservationApp(
 
     if (identifiedUser && currentUser.banCheck == null) {
         Log.d("Check my uid", "Your uid is: ${currentUser.uid}")
-
-        var selectedMenu = if (currentUser.roles.contains(Role.ADMIN)) AdminTabs else if (currentUser.roles.contains(Role.OWNER)) OwnerTabs else EntrantTabs
+        var activeRole by rememberSaveable {
+            mutableStateOf(
+                when {
+                    currentUser.roles.contains(Role.ADMIN) -> Role.ADMIN
+                    currentUser.roles.contains(Role.OWNER) -> Role.OWNER
+                    else -> Role.ENTRANT
+                }
+            )
+        }
+        val selectedMenu = when (activeRole) {
+            Role.ADMIN -> AdminTabs
+            Role.OWNER -> OwnerTabs
+            else -> EntrantTabs
+        }
         val profileController = ProfileController(currentUser)
-        var selectedTab by remember { mutableStateOf(selectedMenu.first().id) }
+        var selectedTab by rememberSaveable { mutableStateOf(selectedMenu.first().id) }
+
+        DisposableEffect(Unit) {
+            Log.d("Tabs", "App created")
+            onDispose { Log.d("Tabs", "App destroyed") }
+        }
+        SideEffect { Log.d("Tabs", "activeRole = $activeRole, menu = ${selectedMenu.first().id}") }
+
         val waitlistRoute = "OwnerLotteryWaitlist/{lotteryId}"
         val lotteryArg = navArgument("lotteryId"){
             type = NavType.StringType
@@ -259,13 +294,15 @@ fun CampsiteReservationApp(
                         isAdmin = currentUser.roles.contains(Role.ADMIN),
                         roles = currentUser.roles,
                         onSwitchRole = { role ->
-                            selectedMenu = when (role) {
+                            activeRole = role
+                            val menu = when (role) {
                                 Role.ENTRANT -> EntrantTabs
                                 Role.OWNER -> OwnerTabs
                                 Role.ADMIN -> AdminTabs
                             }
-                            selectedTab = selectedMenu.first().id
+                            selectedTab = menu.first().id
                             navController.navigate(selectedTab)
+                            Log.d("Tabs", "switching to $role")
                         },
                         onCampsiteClick = { navController.navigate("campsite/${Uri.encode(it)}") })
                 }
@@ -321,7 +358,15 @@ fun CampsiteReservationApp(
                     val campsiteId = entry.arguments?.getString("campsiteId")
 
                     if (campsiteId != null) {
-                        EntrantRatingView(name = currentUser.name, onCancel = { navController.popBackStack() }, campsiteId)
+                        EntrantRatingView(
+                            name = currentUser.name,
+                            onCancel = { navController.popBackStack() },
+                            campsiteId = campsiteId,
+                            controller = AdminRatingController(
+                                cid = campsiteId,
+                                repository = campsiteRepo
+                            )
+                        )
                     }
                 }
 
@@ -336,13 +381,15 @@ fun CampsiteReservationApp(
                         isAdmin = currentUser.roles.contains(Role.ADMIN),
                         roles = currentUser.roles,
                         onSwitchRole = { role ->
-                            selectedMenu = when (role) {
+                            activeRole = role
+                            val menu = when (role) {
                                 Role.ENTRANT -> EntrantTabs
                                 Role.OWNER -> OwnerTabs
                                 Role.ADMIN -> AdminTabs
                             }
-                            selectedTab = selectedMenu.first().id
+                            selectedTab = menu.first().id
                             navController.navigate(selectedTab)
+                            Log.d("Tabs", "switching to $role")
                         },
                     )
                 }
@@ -392,13 +439,15 @@ fun CampsiteReservationApp(
                     onOpenCard = { navController.navigate("ModerationView_${Uri.encode(it)}") },
                     roles = currentUser.roles,
                     onSwitchRole = { role ->
-                        selectedMenu = when (role) {
+                        activeRole = role
+                        val menu = when (role) {
                             Role.ENTRANT -> EntrantTabs
                             Role.OWNER -> OwnerTabs
                             Role.ADMIN -> AdminTabs
                         }
-                        selectedTab = selectedMenu.first().id
+                        selectedTab = menu.first().id
                         navController.navigate(selectedTab)
+                        Log.d("Tabs", "switching to $role")
                     },
                     onOpenLogs = { navController.navigate("AdminNotificationLogs") }
                     )
@@ -471,7 +520,9 @@ fun CampsiteReservationApp(
     } else {
 
         Column (
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -502,7 +553,7 @@ private fun DrawBottomBar(
         val effectiveSelectedTab = tabs.firstOrNull { it.id == selectedTab }?.id
 
         Surface(
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 0.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

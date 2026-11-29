@@ -20,7 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import androidx.compose.material3.MaterialTheme
 private val WarningRed = Color(0xFFAD423B)
 private val WarningBackground = Color(0xFFF7E5E2)
 private val WarningBorder = Color(0xFFE8C8C3)
@@ -101,7 +105,7 @@ fun BanNoticeScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, BorderColor)
             ) {
 
@@ -179,7 +183,7 @@ private fun BanTopBar() {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp)
         ) {
             Text(

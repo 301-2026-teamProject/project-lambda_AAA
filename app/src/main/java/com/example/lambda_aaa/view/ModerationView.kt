@@ -45,6 +45,15 @@ import androidx.navigation.NavController
 import com.example.lambda_aaa.controller.SearchController
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.UserProfile
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
+import androidx.compose.material3.MaterialTheme
+
 
 @Composable
 fun ModerationView (
@@ -223,7 +232,7 @@ private fun TopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp)
         ) {
             // Back button
@@ -233,7 +242,7 @@ private fun TopBar(
                     .size(40.dp)
                     .align(Alignment.CenterStart),
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, BorderColor)
             ) {
                 Box(
@@ -265,7 +274,7 @@ private fun TopBar(
                     onClick = { expanded = true },
                     modifier = Modifier.size(40.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, BorderColor)
                 ) {
                     Box(
@@ -287,7 +296,7 @@ private fun TopBar(
                 DropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
-                    modifier = Modifier.background(Color.White),
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surface),
                 ) {
                     // Goes through our list of 'options' (a list) and makes a selectable box for each
                     listOf("Campsite", "Profile", "Image").distinct().forEach { option ->
@@ -331,7 +340,7 @@ private fun TrailDrawSearchBar(
     Surface(
         modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(15.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, BorderColor),
     ) {
         Row(
@@ -387,7 +396,7 @@ private fun FilterCard(
         color = if (selected) {
             SelectColor
         } else {
-            Color.White
+            MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             1.dp,
