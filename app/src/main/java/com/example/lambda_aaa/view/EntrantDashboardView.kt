@@ -308,7 +308,7 @@ private fun TopBar(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            DarkModeToggle()
+
         }
         Spacer(modifier = Modifier.weight(1f))
 
@@ -356,6 +356,7 @@ private fun TopBar(
                 )
             }
         }
+        DarkModeToggle()
     }
 }
 
