@@ -8,6 +8,9 @@ import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.DateRange
 import com.example.lambda_aaa.model.Lottery
+import com.example.lambda_aaa.model.UserRepository
+import com.example.lambda_aaa.model.UserProfile
+import com.example.lambda_aaa.model.Role
 import com.example.lambda_aaa.model.LotteryRepository
 import com.example.lambda_aaa.model.detail.FirestoreCampsiteDetailDataSource
 import com.example.lambda_aaa.ui.theme.CampsiteReservationTheme
@@ -37,6 +40,7 @@ class CampsiteJoinFlowTest {
     private val userId = "$prefix-user"
     private val deviceId = "$prefix-device"
     private val today = LocalDate.now()
+    private val extraUserIds = mutableListOf<String>()
 
     @Before fun prepare() {
         Assume.assumeTrue("Requires local Firestore emulator", InstrumentationRegistry.getArguments()
@@ -54,12 +58,12 @@ class CampsiteJoinFlowTest {
         val campsite = Campsite(cid = campsiteId, name = "Integration Pine Ridge", address = "Jasper",
             maxOccupancy = 8, description = "Forest campsite", rulesAndPolicy = "Quiet after 10 PM",
             cancellationPolicy = "48 hours")
-        val lottery = Lottery(campsite.cid, name = "testing",
-            DateRange(today.plusDays(10), today.plusDays(12)),
-            DateRange(today.minusDays(1), today.plusDays(1)), 2, waitlistCapacity = 30, lotteryId)
+        val lottery = Lottery(listOf(campsite.cid), name = "testing",
+            bookingPeriod = DateRange(today.plusDays(10), today.plusDays(12)),
+            registrationPeriod = DateRange(today.minusDays(1), today.plusDays(1)), numWinners = 2, waitlistCapacity = 30, id = lotteryId)
         Tasks.await(db.collection("campsites").document(campsiteId).set(campsite), 20, TimeUnit.SECONDS)
         Tasks.await(db.collection("lotteries").document(lotteryId).set(lottery.toMap()), 20, TimeUnit.SECONDS)
-        Tasks.await(db.collection("users").document(userId).set(mapOf("userDeviceID" to deviceId)), 20, TimeUnit.SECONDS)
+        Tasks.await(db.collection("users").document(userId).set(mapOf("deviceId" to deviceId)), 20, TimeUnit.SECONDS)
         campsites = CampsiteRepository()
         source = FirestoreCampsiteDetailDataSource(campsites, db, installationId = { Tasks.forResult(deviceId) })
     }
@@ -74,6 +78,7 @@ class CampsiteJoinFlowTest {
         batch.delete(db.collection("campsites").document(campsiteId))
         batch.delete(db.collection("lotteries").document(lotteryId))
         batch.delete(db.collection("users").document(userId))
+        extraUserIds.forEach { batch.delete(db.collection("users").document(it)) }
         Tasks.await(batch.commit(), 20, TimeUnit.SECONDS)
         Tasks.await(db.terminate(), 20, TimeUnit.SECONDS)
         db.app.delete()
@@ -83,7 +88,7 @@ class CampsiteJoinFlowTest {
         val controller = CampsiteDetailController(campsiteId, source)
         var back = false
         compose.setContent {
-            CampsiteReservationTheme { CampsiteDetailView(controller, onBack = { back = true }) }
+            CampsiteReservationTheme { CampsiteDetailView(controller, onBack = { back = true }, onRate = {}, onClickAdminRating = {}) }
         }
         compose.waitUntil(20_000) {
             controller.joinStates[lotteryId]?.phase == com.example.lambda_aaa.controller.LotteryJoinPhase.READY
@@ -128,7 +133,7 @@ class CampsiteJoinFlowTest {
             "registrationPeriodEnd" to today.minusDays(1).toString())), 20, TimeUnit.SECONDS)
         val controller = CampsiteDetailController(campsiteId, source)
         compose.setContent {
-            CampsiteReservationTheme { CampsiteDetailView(controller, onBack = {}) }
+            CampsiteReservationTheme { CampsiteDetailView(controller, onBack = {}, onRate = {}, onClickAdminRating = {}) }
         }
         compose.waitUntil(20_000) {
             controller.joinStates[lotteryId]?.phase == com.example.lambda_aaa.controller.LotteryJoinPhase.CLOSED
@@ -141,8 +146,8 @@ class CampsiteJoinFlowTest {
     @Test fun campsiteRepositoryRoundTripsNewFieldsAndAttachedLottery() {
         val original = Campsite(cid = campsiteId, ownerId = userId, name = "Availability test",
             pricePerNight = 65.0, availablePeriod = DateRange(today.plusDays(10), today.plusDays(20)))
-        original.lottery = Lottery(original.cid, name="testing", DateRange(today.plusDays(10), today.plusDays(12)),
-            DateRange(today.minusDays(1), today.plusDays(1)), 2, waitlistCapacity = 30, lotteryId)
+        original.lottery = Lottery(listOf(original.cid), name="testing", bookingPeriod = DateRange(today.plusDays(10), today.plusDays(12)),
+            registrationPeriod = DateRange(today.minusDays(1), today.plusDays(1)), numWinners = 2, waitlistCapacity = 30, id = lotteryId)
         writeCampsite { campsites.addCampsite(original, it) }
         val stored = Tasks.await(db.collection("campsites").document(campsiteId).get(Source.SERVER), 20, TimeUnit.SECONDS)
         assertFalse(stored.metadata.isFromCache)
@@ -154,7 +159,7 @@ class CampsiteJoinFlowTest {
         assertEquals(original.availablePeriod, loaded.availablePeriod)
         assertEquals(65.0, loaded.pricePerNight, 0.0)
         assertEquals(lotteryId, loaded.lottery!!.id)
-        assertSame(loaded.cid, loaded.lottery!!.campsiteID)
+        assertEquals(listOf(loaded.cid), loaded.lottery!!.campsiteIDs)
         assertEquals(original.lottery!!.bookingPeriod, loaded.lottery!!.bookingPeriod)
         loaded.availablePeriod = DateRange(today.plusDays(11), today.plusDays(21))
         loaded.pricePerNight = 70.0
@@ -213,12 +218,12 @@ class CampsiteJoinFlowTest {
     @Test fun lotteryRepositoryCreateUpdateAndReadUseSameSchema() {
         val repo = LotteryRepository()
         try {
-            val lottery = Lottery(campsiteId, "Repository lottery", DateRange(today.plusDays(10), today.plusDays(12)),
-                DateRange(today.minusDays(1), today.plusDays(1)), 2, 5, lotteryId)
+            val lottery = Lottery(listOf(campsiteId), "Repository lottery", bookingPeriod = DateRange(today.plusDays(10), today.plusDays(12)),
+                registrationPeriod = DateRange(today.minusDays(1), today.plusDays(1)), numWinners = 2, waitlistCapacity = 5, id = lotteryId)
             writeCampsite { repo.create(lottery, it) }
             lottery.waitlistCapacity = 7
             lottery.bookingPeriod = DateRange(today.plusDays(11), today.plusDays(13))
-            writeCampsite { repo.updateLottery(lottery, it) }
+            writeCampsite { repo.updateLottery(lottery, lottery.id, it) }
             val read = TaskCompletionSource<Lottery>()
             repo.getLottery(lotteryId) { success, loaded, message ->
                 if (success && loaded != null) read.setResult(loaded)
@@ -226,7 +231,7 @@ class CampsiteJoinFlowTest {
             }
             val loaded = Tasks.await(read.task, 20, TimeUnit.SECONDS)
             assertEquals(lotteryId, loaded.id)
-            assertEquals(campsiteId, loaded.campsiteID)
+            assertEquals(listOf(campsiteId), loaded.campsiteIDs)
             assertEquals(lottery.bookingPeriod, loaded.bookingPeriod)
             assertEquals(7, loaded.waitlistCapacity)
             val all = TaskCompletionSource<List<Lottery>>()
@@ -238,6 +243,100 @@ class CampsiteJoinFlowTest {
             assertEquals(today.plusDays(11).toString(), saved.getString("bookingPeriodStart"))
             assertNull(saved.get("bookingPeriod"))
         } finally { repo.close() }
+    }
+
+    @Test fun identityUsesDeviceIdEvenWhenLegacyFieldPointsToAnotherUser() {
+        addOtherUser(mapOf("deviceId" to "another-device", "userDeviceID" to deviceId))
+        val startupProfile = Tasks.await(UserRepository(db, observeProfiles = false)
+            .getOrCreate(deviceId, UserProfile(uid = "placeholder")), 20, TimeUnit.SECONDS)
+        val resolved = identify(source)
+        assertTrue(resolved.first)
+        assertEquals(userId, startupProfile.uid)
+        assertEquals(startupProfile.uid, resolved.second)
+        writeCampsite { source.join(lotteryId, requireNotNull(resolved.second), it) }
+        val entries = Tasks.await(db.collection("lottery_entries").whereEqualTo("lotteryId", lotteryId)
+            .get(Source.SERVER), 20, TimeUnit.SECONDS)
+        assertEquals(startupProfile.uid, entries.documents.single().getString("userId"))
+    }
+
+    @Test fun missingProfileDoesNotFallBackToAnotherUser() {
+        val missing = FirestoreCampsiteDetailDataSource(campsites, db,
+            installationId = { Tasks.forResult("$deviceId-missing") })
+        val result = identify(missing)
+        assertFalse(result.first)
+        assertNull(result.second)
+        assertNotNull(result.third)
+    }
+
+    @Test fun duplicateProfilesAreRejected() {
+        addOtherUser(mapOf("deviceId" to deviceId))
+        val result = identify(source)
+        assertFalse(result.first)
+        assertNull(result.second)
+        assertNotNull(result.third)
+    }
+
+    @Test fun blankOrFailedInstallationCannotChooseAProfile() {
+        addOtherUser(mapOf("deviceId" to ""))
+        val blank = FirestoreCampsiteDetailDataSource(campsites, db,
+            installationId = { Tasks.forResult("") })
+        assertFalse(identify(blank).first)
+        val failed = FirestoreCampsiteDetailDataSource(campsites, db,
+            installationId = { Tasks.forException(IllegalStateException("Installation unavailable")) })
+        assertFalse(identify(failed).first)
+    }
+
+    @Test fun firstLaunchUsesSavedDocumentIdAndReusesProfileOnNextLookup() {
+        val newDevice = "$deviceId-new"
+        val repo = UserRepository(db, observeProfiles = false)
+        val initial = UserProfile(uid = "placeholder-uid", name = "New entrant",
+            roles = arrayListOf(Role.ENTRANT), notificationsEnabled = true)
+        val created = Tasks.await(repo.getOrCreate(newDevice, initial), 20, TimeUnit.SECONDS)
+        extraUserIds.add(created.uid)
+        assertNotEquals(initial.uid, created.uid)
+        assertEquals(newDevice, created.deviceId)
+        val stored = Tasks.await(db.collection("users").document(created.uid).get(Source.SERVER), 20, TimeUnit.SECONDS)
+        assertTrue(stored.exists())
+        assertEquals(newDevice, stored.getString("deviceId"))
+        assertFalse(stored.contains("uid"))
+        assertNotNull(stored.getTimestamp("creationDate"))
+        val reloaded = Tasks.await(repo.getOrCreate(newDevice, initial), 20, TimeUnit.SECONDS)
+        assertEquals(created.uid, reloaded.uid)
+        assertEquals(initial.name, reloaded.name)
+        assertEquals(initial.roles, reloaded.roles)
+        assertTrue(reloaded.notificationsEnabled)
+        val profiles = Tasks.await(db.collection("users").whereEqualTo("deviceId", newDevice)
+            .get(Source.SERVER), 20, TimeUnit.SECONDS)
+        assertEquals(1, profiles.size())
+        val newSource = FirestoreCampsiteDetailDataSource(campsites, db,
+            installationId = { Tasks.forResult(newDevice) })
+        assertEquals(created.uid, identify(newSource).second)
+    }
+
+    @Test fun startupRejectsDuplicateProfilesWithoutCreatingAnother() {
+        addOtherUser(mapOf("deviceId" to deviceId))
+        val task = UserRepository(db, observeProfiles = false).getOrCreate(deviceId, UserProfile(uid = "placeholder"))
+        try {
+            Tasks.await(task, 20, TimeUnit.SECONDS)
+            fail("Duplicate profiles must not be selected or replaced")
+        } catch (_: java.util.concurrent.ExecutionException) {
+            assertFalse(task.isSuccessful)
+        }
+        val profiles = Tasks.await(db.collection("users").whereEqualTo("deviceId", deviceId)
+            .get(Source.SERVER), 20, TimeUnit.SECONDS)
+        assertEquals(2, profiles.size())
+    }
+
+    private fun addOtherUser(fields: Map<String, Any?>) {
+        val ref = db.collection("users").document()
+        extraUserIds.add(ref.id)
+        Tasks.await(ref.set(fields), 20, TimeUnit.SECONDS)
+    }
+
+    private fun identify(data: FirestoreCampsiteDetailDataSource): Triple<Boolean, String?, String?> {
+        val completion = TaskCompletionSource<Triple<Boolean, String?, String?>>()
+        data.getEntrantId { success, uid, message -> completion.setResult(Triple(success, uid, message)) }
+        return Tasks.await(completion.task, 20, TimeUnit.SECONDS)
     }
 
     private fun writeCampsite(operation: ((Boolean, String?) -> Unit) -> Unit) {
