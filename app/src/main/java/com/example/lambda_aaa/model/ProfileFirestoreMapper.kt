@@ -12,7 +12,8 @@ internal object ProfileFirestoreMapper {
         "roles" to p.roles,
         "notificationsEnabled" to p.notificationsEnabled,
         "isOwner" to p.isOwner,
-        "creationDate" to p.creationDate
+        "creationDate" to p.creationDate,
+        "banCheck" to p.banCheck
     )
 
     fun decode(id: String, fields: Map<String, Any?>): UserProfile {
@@ -27,6 +28,7 @@ internal object ProfileFirestoreMapper {
             notificationsEnabled = fields["notificationsEnabled"] as? Boolean ?: false,
             isOwner = fields["isOwner"] as? Boolean ?: fields["owner"] as? Boolean ?: false,
             creationDate = fields["creationDate"] as? Timestamp,
+            banCheck = fields["banCheck"] as? String, // Can be null so it's fine if we leave it as this
         )
         return p
     }

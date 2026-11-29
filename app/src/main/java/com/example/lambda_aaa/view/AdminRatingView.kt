@@ -45,6 +45,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.res.stringResource
 import com.example.lambda_aaa.R
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.mutableStateOf
+import com.example.lambda_aaa.model.Rating
+import androidx.compose.runtime.getValue
 
 @Composable
 fun AdminRatingView(

@@ -1,6 +1,11 @@
 // Defines the Android entry point and the initial Compose application shell.
 package com.example.lambda_aaa
 
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.lambda_aaa.model.BookingViewModel
+import com.example.lambda_aaa.view.BookingScreen
 import android.os.Bundle
 import android.util.Log
 import android.net.Uri
@@ -61,6 +66,7 @@ import com.example.lambda_aaa.model.UserProfile
 import com.example.lambda_aaa.ui.theme.CampsiteReservationTheme
 import com.example.lambda_aaa.view.EntrantDashboardView
 import com.example.lambda_aaa.view.EntrantProfileView
+import com.example.lambda_aaa.view.TripsView
 import com.example.lambda_aaa.view.LotteryWaitlistView
 import com.google.firebase.installations.FirebaseInstallations
 import kotlinx.coroutines.tasks.await
@@ -87,6 +93,7 @@ import com.example.lambda_aaa.view.EntrantLotteryView
 import com.example.lambda_aaa.view.ModerationView
 import com.example.lambda_aaa.view.OwnerLotteryView
 import com.example.lambda_aaa.model.UserRepository
+import com.example.lambda_aaa.view.BanNoticeScreen
 import com.example.lambda_aaa.view.EntrantRatingView
 import com.example.lambda_aaa.view.OwnerCampsiteView
 import com.example.lambda_aaa.view.OwnerCampsiteReservationsView
@@ -118,7 +125,6 @@ private val OwnerTabs = listOf(
     ScreenTabs("OwnerLottery", "Lotteries", Icons.Filled.ConfirmationNumber),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
 )
-
 private val AdminTabs = listOf(
     ScreenTabs("AdminDashboard", "Home", Icons.Outlined.Dashboard),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
@@ -148,7 +154,6 @@ fun CampsiteReservationApp(
     val lotteryRepo = remember { LotteryRepository() }
     DisposableEffect(lotteryRepo) { onDispose { lotteryRepo.close() } }
     val entryRepo = remember { EntryRepository() }
-    //val userProfilesRepo = remember { UserProfilesRepository() }
     val userRepo = remember { UserRepository() }
     DisposableEffect(userRepo) { onDispose { userRepo.close() } }
     val searchRepo = remember { SearchController( campsiteRepo, userRepo ) }
@@ -160,7 +165,7 @@ fun CampsiteReservationApp(
     ) }
     val notificationRepo = remember { NotificationRepository() }
 
-    var installationId by remember {mutableStateOf("")}
+    var installationId by remember { mutableStateOf("")}
     var identifiedUser by remember { mutableStateOf(false) }
     var currentUser by remember {mutableStateOf(
         UserProfile(
@@ -192,7 +197,7 @@ fun CampsiteReservationApp(
 
         try {
 
-            val result =  Firebase.firestore.collection("users")
+            val result = Firebase.firestore.collection("users")
                 .whereEqualTo("deviceId", installationId)
                 .get()
                 .await()
@@ -201,10 +206,7 @@ fun CampsiteReservationApp(
             if (result.isEmpty) {
                 currentUser.updateDeviceId(installationId)
                 Firebase.firestore.collection("users").add(currentUser)
-            }
-
-            // Otherwise get user information from database
-            else {
+            } else { // Otherwise get user information from database
                 currentUser = result.documents[0].toObject(UserProfile::class.java)!!
             }
 
@@ -214,10 +216,9 @@ fun CampsiteReservationApp(
             Log.e("Identification Error", "Unable to identify user", e)
         }
 
-
     }
 
-    if (identifiedUser) {
+    if (identifiedUser && currentUser.banCheck == null) {
         Log.d("Check my uid", "Your uid is: ${currentUser.uid}")
 
         var selectedMenu = if (currentUser.roles.contains(Role.ADMIN)) AdminTabs else if (currentUser.roles.contains(Role.OWNER)) OwnerTabs else EntrantTabs
@@ -276,11 +277,31 @@ fun CampsiteReservationApp(
                         onRate = { campsiteId -> navController.navigate("EntrantReviewCampsite/$campsiteId")},
                         onClickAdminRating = { navController.navigate("EntrantRatingView_${Uri.encode(cid)}") },
                     ) }
-                composable("EntrantLottery") { EntrantLotteryView() }
-                composable("EntrantTrips") { EntrantProfileView(navController, profileController) }
+                composable("EntrantLottery") {
+                    EntrantLotteryView(userId = currentUser.uid, onOpenBooking = { lotteryId ->
+                        navController.navigate("Booking/${Uri.encode(lotteryId)}")
+                    })
+                }
+                composable("Booking/{lotteryId}", arguments = listOf(navArgument("lotteryId") { type = NavType.StringType })) { entry ->
+                    val lotteryId = entry.arguments?.getString("lotteryId") ?: return@composable
+                    val bookingViewModel = viewModel<BookingViewModel>(
+                        key = "booking-$lotteryId-${currentUser.uid}",
+                        factory = viewModelFactory {
+                            initializer { BookingViewModel(lotteryId, currentUser.uid) }
+                        }
+                    )
+                    BookingScreen(bookingViewModel,
+                        onBack = { navController.popBackStack() },
+                        onTrips = {
+                            selectedTab = "EntrantTrips"
+                            navController.navigate("EntrantTrips") { popUpTo("Booking/{lotteryId}") { inclusive = true } }
+                        })
+                }
+                composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
                 composable("Profile") { EntrantProfileView(navController, profileController) }
                 composable("EntrantNotifications") {
-                    NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() })
+                    NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() },
+                        onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") })
                 }
                 composable("EntrantMessage") {
                     val messagingController = remember { MessagingController(currentUser.uid, Role.ENTRANT, messagingRepo) }
@@ -299,7 +320,15 @@ fun CampsiteReservationApp(
                     val campsiteId = entry.arguments?.getString("campsiteId")
 
                     if (campsiteId != null) {
-                        EntrantRatingView(name = currentUser.name, onCancel = { navController.popBackStack() }, campsiteId)
+                        EntrantRatingView(
+                            name = currentUser.name,
+                            onCancel = { navController.popBackStack() },
+                            campsiteId = campsiteId,
+                            controller = AdminRatingController(
+                                cid = campsiteId,
+                                repository = campsiteRepo
+                            )
+                        )
                     }
                 }
 
@@ -387,7 +416,7 @@ fun CampsiteReservationApp(
                         repo = searchRepo,
                         browseStartOption = destination,
                         selfID = currentUser.uid,
-                        onBack = { navController.popBackStack() },
+                        onBack = { navController.navigate("AdminDashboard") },
                         onCardClick = { type, id -> navController.navigate("ConfirmationView_${Uri.encode(type)}-${Uri.encode(id)}")}
                     ) }
 
@@ -398,7 +427,7 @@ fun CampsiteReservationApp(
                         onClickAdminRating = { navController.navigate("AdminRatingView_${Uri.encode(id)}") },
                         onBack = {
                             searchRepo.refresh()
-                            navController.popBackStack()
+                            navController.navigate("ModerationView_${Uri.encode(type)}")
                     })
                 }
 
@@ -428,9 +457,25 @@ fun CampsiteReservationApp(
                 }
             }
         }
-    }
+    } else if (identifiedUser) { // I.e. if currentUser.banCheck is NOT null, i.e. they're banned
+        Scaffold(
+            containerColor = Background,
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = "BannedView",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
 
-    else {
+                composable("BannedView") {
+                    BanNoticeScreen(currentUser.banCheck!!)
+                }
+            }
+        }
+
+    } else {
 
         Column (
             modifier = Modifier.fillMaxSize().padding(16.dp),

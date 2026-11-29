@@ -5,9 +5,7 @@ import android.util.Log
 import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.EntryRepository
-import com.example.lambda_aaa.model.ImageRepository
 import com.example.lambda_aaa.model.LotteryEntry
-import com.example.lambda_aaa.model.Photo
 import com.example.lambda_aaa.model.Role
 import com.example.lambda_aaa.model.UserProfile
 import com.google.firebase.Firebase
@@ -17,7 +15,6 @@ class ProfileController (private val user: UserProfile) {
 
     private val db = Firebase.firestore
     private val usersCollection = db.collection("users")
-    private val imageRepo = ImageRepository()
 
     fun getUserName(): String {
         return user.name
@@ -68,14 +65,6 @@ class ProfileController (private val user: UserProfile) {
         user.updatePhone(newPhone)
         user.updatePhoto(newPhoto)
 
-        val newPhotoDoc = Photo(url = newPhoto)
-
-        imageRepo.uploadImage(image = newPhotoDoc) {success, msg ->
-            if (!success) {
-                Log.e("Image Upload Error", "Unable to upload new image: $msg")
-            }
-        }
-
         val newInfo = mapOf(
             "name" to newName,
             "email" to newEmail,
@@ -104,8 +93,9 @@ class ProfileController (private val user: UserProfile) {
      *
      * @param context the localContext that CampsiteManagementController uses
      */
-    fun deleteProfile(
-        context: Context
+    fun deleteProfileContent(
+        context: Context,
+        deleteProfileCheck: Boolean = false
     ) {
         if (user.roles.contains(Role.OWNER)) { // If the user is an owner...
             val campsiteRepo = CampsiteRepository()
@@ -115,12 +105,13 @@ class ProfileController (private val user: UserProfile) {
                     campsiteList = campsites
                 }
             }
-            for (campsite in campsiteList) { //... and delete the Owners campsites (since we're deleting their profile)
+            for (campsite in campsiteList) { // so we delete the Owners campsites
                 if (campsite.ownerId == user.uid) {
                     val campsiteController = CampsiteManagementController(cid = campsite.cid, uid = campsite.ownerId, isNew = false, repository = campsiteRepo, context = context)
                     campsiteController.deleteCampsite(campsite) { onFail -> Log.e("Campsite Deletion Error", onFail)}
                 }
             }
+            campsiteRepo.close()
         }
 
         if (user.roles.contains(Role.ENTRANT)) { // If the user is an entrant...
@@ -136,19 +127,21 @@ class ProfileController (private val user: UserProfile) {
             }
         }
 
-        usersCollection.whereEqualTo("deviceId", user.deviceId).limit(1)
-            .get()
-            .addOnSuccessListener { match ->
+        if (deleteProfileCheck) {
+            usersCollection.whereEqualTo("deviceId", user.deviceId).limit(1)
+                .get()
+                .addOnSuccessListener { match ->
 
-                if (!match.isEmpty) {
-                    match.documents[0].reference.delete()
+                    if (!match.isEmpty) {
+                        match.documents[0].reference.delete()
+                    }
+
+                }
+                .addOnFailureListener { e ->
+                    Log.e("Profile Deletion Error", "Failed to delete profile", e)
                 }
 
-            }
-            .addOnFailureListener { e ->
-                Log.e("Profile Deletion Error", "Failed to delete profile", e)
-            }
-
+        }
     }
 
 }

@@ -2,6 +2,10 @@ package com.example.lambda_aaa.view
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.example.lambda_aaa.model.BookingRepository
+import com.example.lambda_aaa.model.Lottery
+import kotlinx.coroutines.CancellationException
 import com.example.lambda_aaa.model.EntrantLotteriesViewModel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,8 +44,13 @@ import com.example.lambda_aaa.model.DateRange
  * Screen for entrants lottery
  */
 @Composable
-fun EntrantLotteryView(viewModel: EntrantLotteriesViewModel = viewModel()) {
+fun EntrantLotteryView(
+    userId: String,
+    onOpenBooking: (String) -> Unit,
+    viewModel: EntrantLotteriesViewModel = viewModel()
+) {
     val state = viewModel.uiState
+    var showingWon by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = state.lotteries.find { it.lottery.id == selectedId }
 
@@ -63,8 +72,13 @@ fun EntrantLotteryView(viewModel: EntrantLotteriesViewModel = viewModel()) {
             )
 
             Spacer(Modifier.height(16.dp))
-
-            when {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !showingWon, onClick = { showingWon = false }, label = { Text("Open lotteries") })
+                FilterChip(selected = showingWon, onClick = { showingWon = true }, label = { Text("Won lotteries") })
+            }
+            if (showingWon) {
+                WonLotteries(userId, onOpenBooking)
+            } else when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -145,3 +159,36 @@ private val dateFormat = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
 private fun DateRange?.display(): String =
     this?.let { "${it.start.format(dateFormat)} – ${it.end.format(dateFormat)}" } ?: "Not set"
+
+@Composable
+private fun WonLotteries(userId: String, onOpenBooking: (String) -> Unit) {
+    val repository = remember { BookingRepository() }
+    var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableStateOf(0) }
+    LaunchedEffect(userId, refresh) {
+        loading = true
+        error = null
+        try { lotteries = repository.wonLotteries(userId) }
+        catch (e: Exception) {
+            if (e is CancellationException) throw e
+            error = e.message ?: "Could not load won lotteries."
+        } finally { loading = false }
+    }
+    when {
+        loading -> CircularProgressIndicator()
+        error != null -> Column {
+            Text(error!!, color = MaterialTheme.colorScheme.error)
+            Button(onClick = { refresh++ }) { Text("Retry") }
+        }
+        lotteries.isEmpty() -> Text("You have no winning opportunities yet.")
+        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(lotteries, key = { it.id }) { lottery ->
+                OutlinedButton(onClick = { onOpenBooking(lottery.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Column { Text(lottery.name); Text("View available dates or your reservation") }
+                }
+            }
+        }
+    }
+}

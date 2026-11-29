@@ -39,22 +39,8 @@ class ReservationRepository(db: FirebaseFirestore = Firebase.firestore) {
         }
     }
 
-    fun create(reservation: Reservation, onResult: (Boolean, String?) -> Unit) {
-        // Refuse if an active reservation already overlaps these dates
-        getBookedDates(reservation.campsiteId) { ok, booked, message ->
-            if (!ok) {
-                onResult(false, message)
-                return@getBookedDates
-            }
-            if (booked.any { it.overlaps(reservation.period) }) {
-                onResult(false, "Those dates are already booked.")
-                return@getBookedDates
-            }
-            reservationRef.document(reservation.id).set(reservation.toMap())
-                .addOnSuccessListener { onResult(true, null) }
-                .addOnFailureListener { onResult(false, it.message) }
-        }
-    }
+    // Create bookings through BookingRepository.book so the entry and availability version
+    // change in the same transaction. This repository serves trips and status updates.
 
     // Booked dates for one campsite (active reservations only)
     fun getBookedDates(campsiteId: String, result: (Boolean, List<DateRange>, String?) -> Unit) {
@@ -72,6 +58,17 @@ class ReservationRepository(db: FirebaseFirestore = Firebase.firestore) {
     fun getOwnerReservations(ownerId: String, result: (Boolean, OwnerReservations?, String?) -> Unit) {
         reservationRef
             .whereEqualTo("ownerID", ownerId)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                result(true, OwnerReservations.from(snapshot.decode()), null)
+            }
+            .addOnFailureListener { result(false, null, it.message) }
+    }
+
+    // All reservations for an entrant, grouped
+    fun getEntrantReservations(entrantUid: String, result: (Boolean, OwnerReservations?, String?) -> Unit) {
+        reservationRef
+            .whereEqualTo("entrantUID", entrantUid)
             .get()
             .addOnSuccessListener { snapshot ->
                 result(true, OwnerReservations.from(snapshot.decode()), null)

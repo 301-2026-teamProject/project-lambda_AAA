@@ -18,6 +18,7 @@ import coil.compose.AsyncImage
 import com.example.lambda_aaa.R
 import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.UserProfile
+import kotlin.math.round
 
 @Composable
 fun CampsiteCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -35,7 +36,7 @@ fun CampsiteCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier = M
                 Text(campsite.address.ifBlank { stringResource(R.string.location_unavailable) },
                     color = SubText, fontSize = 12.sp)
                 Text(occupancyText(campsite), color = SubText, fontSize = 12.sp)
-                Text(ratingText(campsite), color = SubText, fontSize = 12.sp)
+                Text(ratingText(campsite = campsite), color = SubText, fontSize = 12.sp)
             }
             Spacer(Modifier.width(10.dp))
             Surface(shape = RoundedCornerShape(13.dp), color = Background) {
@@ -116,7 +117,7 @@ internal fun CampsiteImage(campsite: Campsite, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ratingText(campsite: Campsite): String =
-    if (campsite.ratingCount > 0) stringResource(R.string.campsite_rating, campsite.ratingAverage)
+    if (campsite.ratingCount > 0) "${round(campsite.ratingAverage * 10) / 10}/5"
     else stringResource(R.string.campsite_unrated)
 
 @Composable
