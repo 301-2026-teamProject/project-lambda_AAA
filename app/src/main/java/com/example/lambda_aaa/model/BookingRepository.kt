@@ -72,7 +72,8 @@ class BookingRepository(private val db: FirebaseFirestore = Firebase.firestore) 
         userId: String,
         campsiteId: String,
         period: DateRange,
-        rulesAccepted: Boolean
+        rulesAccepted: Boolean,
+        guestCount: Int
     ): Reservation {
         require(rulesAccepted) { "Please acknowledge the campsite rules and cancellation policy." }
         val entryRef = entries.document(opportunity.entryId)
@@ -105,6 +106,11 @@ class BookingRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val lottery = Lottery.fromMap(lotteryDoc.id,
                 lotteryDoc.data ?: error("This lottery is no longer available."))
             require(campsiteId in lottery.campsiteIDs && campsite.ownerId.isNotBlank()) { "This campsite is no longer in the lottery." }
+
+            require(guestCount in 1..campsite.maxOccupancy){
+                "Choose between 1 and ${campsite.maxOccupancy} guests."
+            } // owner could have changed capacity so recheck the occupancy
+
             val shownCampsite = opportunity.campsites.firstOrNull { it.cid == campsiteId }
             require(shownCampsite?.rulesAndPolicy == campsite.rulesAndPolicy &&
                 shownCampsite.cancellationPolicy == campsite.cancellationPolicy) {
@@ -113,7 +119,7 @@ class BookingRepository(private val db: FirebaseFirestore = Firebase.firestore) 
             val available = availableReservationPeriods(campsite.availablePeriod, lottery.bookingPeriod, booked.map { it.period })
             require(isReservable(period, available)) { "Those dates are no longer available. Please choose another stay." }
             val reservation = Reservation(campsiteId, lottery.id, userId, campsite.ownerId,
-                period, id = opportunity.entryId)
+                period, id = opportunity.entryId, guestCount = guestCount)
             transaction.set(reservationRef, reservation.toMap())
             transaction.update(entryRef, "status", EntryStatus.BOOKED.name)
             transaction.set(versionRef, mapOf("version" to version + 1, "reservationId" to reservation.id))
