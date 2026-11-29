@@ -282,7 +282,6 @@ fun CampsiteReservationApp(
             NavHost(
                 navController = navController,
                 startDestination = selectedMenu.first().id,
-                //startDestination = "OwnerLotteryWaitlist",
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -304,7 +303,9 @@ fun CampsiteReservationApp(
                             navController.navigate(selectedTab)
                             Log.d("Tabs", "switching to $role")
                         },
-                        onCampsiteClick = { navController.navigate("campsite/${Uri.encode(it)}") })
+                        onCampsiteClick = { navController.navigate("campsite/${Uri.encode(it)}") },
+                        onQrScan = { navController.navigate("EntrantQrScanner") }
+                    )
                 }
                 composable("campsite/{cid}", arguments = listOf(navArgument("cid") { type = NavType.StringType })) { entry ->
                     val cid = entry.arguments?.getString("cid") ?: return@composable
@@ -349,7 +350,10 @@ fun CampsiteReservationApp(
                     })
                 }
 
-                composable("EntrantQrScanner") { QrScreenView(navController) }
+                composable("EntrantQrScanner") { QrScreenView(
+                    onBack = { navController.popBackStack() },
+                    onSuccess = { campsiteId -> navController.navigate("campsite/$campsiteId")})
+                }
 
                 composable(
                     route = "EntrantReviewCampsite/{campsiteId}",
