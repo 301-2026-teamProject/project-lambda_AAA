@@ -18,6 +18,10 @@ import coil.compose.AsyncImage
 import com.example.lambda_aaa.R
 import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.UserProfile
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
 import kotlin.math.round
 
 @Composable
@@ -26,7 +30,7 @@ fun CampsiteCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier = M
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        color = androidx.compose.ui.graphics.Color.White,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor),
     ) {
@@ -52,7 +56,7 @@ fun AdminCampsiteCard(campsite: Campsite, ownerName: String?, onClick: () -> Uni
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        color = androidx.compose.ui.graphics.Color.White,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor),
     ) {
@@ -82,7 +86,7 @@ fun AdminProfileCard(profile: UserProfile, onClick: () -> Unit, modifier: Modifi
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        color = androidx.compose.ui.graphics.Color.White,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor),
     ) {

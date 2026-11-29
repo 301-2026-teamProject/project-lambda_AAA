@@ -7,19 +7,26 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 private val LightColorScheme = lightColorScheme(
-    primary = ForestGreen,
-    secondary = DarkForestGreen,
-    background = WarmBackground,
-    surface = WarmBackground,
+    primary = Palette.ForestGreen,
+    onPrimary = Color.White,
+    primaryContainer = Palette.LightGreen,
+    onPrimaryContainer = Palette.DarkForestGreen,
+    secondary = Palette.DarkForestGreen,
+    background = Palette.WarmBackground,
+    surface = Color.White,              // cards stand out from the page
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = LightGreen,
-    secondary = LightGreen,
+    primary = Palette.LightGreen,
+    onPrimary = Palette.DarkForestGreen,
+    primaryContainer = Palette.DarkForestGreen,
+    onPrimaryContainer = Palette.LightGreen,
+    secondary = Palette.LightGreen,
     background = DarkBackground,
-    surface = DarkBackground,
+    surface = Color(0xFF1A221D),        // slightly lighter than the background
 )
 
 /** Applies the application's Material 3 colors and typography. */

@@ -44,6 +44,14 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.example.lambda_aaa.controller.ProfileController
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
+import androidx.compose.material3.MaterialTheme
 
 /**
  * Implements the Entrant Profile Screen according to the GUI mockup on GitHub.
@@ -147,7 +155,7 @@ fun EntrantProfileView(
                                 label = { Text("Input new image url")},
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.White
+                                    focusedContainerColor = MaterialTheme.colorScheme.surface
                                 )
                             )
 
@@ -159,7 +167,7 @@ fun EntrantProfileView(
                                     changeImage = !changeImage
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF06402B), contentColor = Color.White),
+                                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.surface),
                                 shape = RectangleShape
                             ) {Text("Change Image")}
 
@@ -177,7 +185,7 @@ fun EntrantProfileView(
                         onValueChange = { name = it },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.White
+                            focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
                     Text(text = "Email", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -186,7 +194,7 @@ fun EntrantProfileView(
                         onValueChange = { email = it},
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.White
+                            focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
                     Text(text = "Phone", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -195,7 +203,7 @@ fun EntrantProfileView(
                         onValueChange = { phoneNumber = it},
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.White
+                            focusedContainerColor = MaterialTheme.colorScheme.surface
                         )
                     )
 
@@ -215,7 +223,7 @@ fun EntrantProfileView(
                                     notify = !notify
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF06402B), contentColor = Color.White),
+                                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
                                 shape = RectangleShape
                             ) { Text("ON") }
                         }
@@ -226,7 +234,7 @@ fun EntrantProfileView(
                                     notify = !notify
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Red, contentColor = Color.White),
+                                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
                                 shape = RectangleShape
                             ) { Text("OFF") }
                         }
@@ -264,7 +272,7 @@ fun EntrantProfileView(
                                 profileControl.updateProfile(name, email, phoneNumber)
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF06402B), contentColor = Color.White),
+                                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
                             shape = RectangleShape
                         ) { Text("SAVE PROFILE") }
 
@@ -286,7 +294,7 @@ fun EntrantProfileView(
                             entrantProfileNavController.popBackStack()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF06402B), contentColor = Color.White),
+                            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
                         shape = RectangleShape
                     ) {Text("Back")}
 

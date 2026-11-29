@@ -235,7 +235,7 @@ private fun StatusBadge(reservation: Reservation) {
 
     Text(
         text = label,
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
@@ -334,7 +334,7 @@ private fun DayCell(
             if (date != null) {
                 Text(
                     text = date.dayOfMonth.toString(),
-                    color = if (isToday) Color.White else MaterialTheme.colorScheme.onSurface,
+                    color = if (isToday) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
                 )
             }

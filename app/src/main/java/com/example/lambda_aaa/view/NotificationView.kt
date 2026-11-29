@@ -24,6 +24,13 @@ import com.example.lambda_aaa.model.NotificationType
 import com.example.lambda_aaa.model.NotificationRepository
 import kotlinx.coroutines.CancellationException
 import java.text.DateFormat
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +70,7 @@ fun NotificationView(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("Notifications", style = MaterialTheme.typography.titleMedium) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White, titleContentColor = HeaderColor),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = HeaderColor),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = HeaderColor)
@@ -118,7 +125,7 @@ private fun NotificationCard(
     onClick: () -> Unit
 ) {
     val isWinner = notification.type == NotificationType.WINNER
-    val cardColor = if (notification.isRead) Color.White else FilterSelectColor
+    val cardColor = if (notification.isRead) MaterialTheme.colorScheme.surface else FilterSelectColor
 
     val isMessage = notification.type == NotificationType.OWNER_MESSAGE ||
                     notification.type == NotificationType.ENTRANT_MESSAGE
@@ -171,8 +178,8 @@ private fun NotificationCard(
             if (!notification.isRead) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFF3D5A40),
-                    contentColor = Color.White
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
                     Text(
                         text = "New",
