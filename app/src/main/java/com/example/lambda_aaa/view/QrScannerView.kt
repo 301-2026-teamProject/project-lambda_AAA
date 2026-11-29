@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,16 +18,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardBackspace
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
@@ -42,6 +50,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -128,25 +137,43 @@ fun QrScreenView(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    Button(
+                        onClick = {
+                            onBack()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF06402B), contentColor = Color.White),
+                        shape = RectangleShape
+                    ) {Text("Back to Dashboard")}
+
+                    Spacer(modifier = Modifier.height(32.dp))
+
                     Text(
-                        "Start scan using the button below and align the campsite QR code inside the frame.",
+                        "Start scan using the button below and align campsite QR code inside the frame.",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    OutlinedButton(
-                        onClick = {
-                            startScanning = !startScanning
-                            successfulScan = false
-                            unsuccessfulScan = false
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White, contentColor = Color.Black),
-                        shape = RectangleShape,
-                        border = BorderStroke(width = 1.5.dp, color = Color(0xFF9BD3AE))
-                    ) {Text("SCAN QR CODE")}
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                startScanning = true
+                                successfulScan = false
+                                unsuccessfulScan = false
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White, contentColor = Color.Black),
+                            shape = RectangleShape,
+                            border = BorderStroke(width = 1.5.dp, color = Color(0xFF9BD3AE))
+                        ) {Text("SCAN QR CODE")}
+
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -210,6 +237,7 @@ fun QrScreenView(
                     successfulScan = result },
                     onScanFailure = {result -> unsuccessfulScan = result}
                 )
+                startScanning = false
             }
         }
 
