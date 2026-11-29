@@ -1,3 +1,7 @@
+/**
+ * UI code for the QR Code Scan screen shown in GUI storyboard shown in GitHub
+ */
+
 package com.example.lambda_aaa.view
 
 import android.content.Context
@@ -46,17 +50,23 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
+/**
+ * Implements the Qr Code Scanner screen shown in GitHub,
+ * camera functionality is delegated to Google's code scanner API
+ *
+ * @param onBack the lambda handling the navigation back to Entrant Dashboard screen
+ * @param onSuccess the lambda handling a successful QR Scan and the navigation to Campsite Details
+ */
 @Composable
 fun QrScreenView(
-    qrScreenNavController : NavController,
+    onBack: () -> Unit,
+    onSuccess: (String) -> Unit
 ) {
 
     var startScanning by remember { mutableStateOf(false) }
     var successfulScan by remember  { mutableStateOf(false) }
     var unsuccessfulScan by remember  { mutableStateOf(false) }
-    var codeData by remember { mutableStateOf("")}
-
-    val context = LocalContext.current
+    var campsiteRouteId by remember { mutableStateOf("")}
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -129,32 +139,8 @@ fun QrScreenView(
                     OutlinedButton(
                         onClick = {
                             startScanning = !startScanning
-                            successfulScan = true
+                            successfulScan = false
                             unsuccessfulScan = false
-
-                            // Adapted from Google for Developers ML Kit, Google code scanner (Android only)
-                            // https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner#kotlin
-                            // Retrieved 2026-11-26
-                            // Changes: No changes, just added functionality relevant to the workings of the app
-                            val scannerOptions = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .enableAutoZoom()
-                                .build()
-
-                            val qrCodeScanner = GmsBarcodeScanning.getClient(context, scannerOptions)
-
-                            qrCodeScanner.startScan()
-                                .addOnSuccessListener { qrCode ->
-                                    codeData = qrCode.rawValue.toString()
-
-                                }
-                                .addOnCanceledListener {
-
-                                }
-                                .addOnFailureListener { e ->
-                                    Log.e("QR Code Scan Failed", "Failed to scan QR code", e)
-                                }
-
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White, contentColor = Color.Black),
@@ -165,6 +151,7 @@ fun QrScreenView(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     if (successfulScan) {
+
                         Row(
                             modifier = Modifier,
                             verticalAlignment = Alignment.CenterVertically
@@ -175,7 +162,7 @@ fun QrScreenView(
                                 fontSize = 16.sp
                             )
 
-                            TextButton(onClick = {}) {
+                            TextButton(onClick = { onSuccess(campsiteRouteId) }) {
                                 Text(
                                     "open matching campsite details and active lottery",
                                     fontSize = 16.sp
@@ -184,7 +171,7 @@ fun QrScreenView(
                         }
 
                         Text(
-                            "Code: $codeData",
+                            "Code: $campsiteRouteId",
                             fontSize = 16.sp
                         )
 
@@ -215,7 +202,59 @@ fun QrScreenView(
 
 
             }
+
+            if (startScanning) {
+                QrScan(
+                    onScanSuccess = {decodedId, result ->
+                    campsiteRouteId = decodedId
+                    successfulScan = result },
+                    onScanFailure = {result -> unsuccessfulScan = result}
+                )
+            }
         }
 
     }
+}
+
+/**
+ * Encapsulates the code for the QR Scanning process and handles validating input of
+ * the data from the scan.
+ *
+ * @param onScanSuccess the lambda handling the event of a successful scan of a QR code
+ * @param onScanFailure the lambda handling the event of failure to scan a QR code
+ */
+@Composable
+fun QrScan(onScanSuccess: (String, Boolean) -> Unit, onScanFailure: (Boolean) -> Unit) {
+
+    val context = LocalContext.current
+
+    // Adapted from Google for Developers ML Kit, Google code scanner (Android only)
+    // https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner#kotlin
+    // Retrieved 2026-11-26
+    // Changes: No changes, just added functionality relevant to the workings of the app
+    val scannerOptions = GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        .enableAutoZoom()
+        .build()
+
+    val qrCodeScanner = GmsBarcodeScanning.getClient(context, scannerOptions)
+
+    qrCodeScanner.startScan()
+        .addOnSuccessListener { qrCode ->
+            val codeRawValue = qrCode.rawValue.toString()
+
+            if (codeRawValue.contains("campsite://details/")) {
+                onScanSuccess(codeRawValue.substringAfter("campsite://details/"), true)
+            } else {
+                onScanFailure(true)
+            }
+
+        }
+        .addOnCanceledListener {
+
+        }
+        .addOnFailureListener { e ->
+            Log.e("QR Code Scan Failed", "Failed to scan QR code", e)
+        }
+
 }

@@ -51,6 +51,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +83,7 @@ fun EntrantDashboardView(
     roles: List<Role>,
     onSwitchRole: (Role) -> Unit,
     onCampsiteClick: (String) -> Unit = {},
+    onQrScan: () -> Unit
 ) {
 
     val campsiteList = repo.campsites
@@ -126,22 +128,41 @@ fun EntrantDashboardView(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 ) {
-                    Text(
-                        text = "ENTRANT · DISCOVER",
-                        color = SubText,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.75.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 20.dp),
-                    )
-                    Text(
-                        text = "Find your next campsite",
-                        color = HeaderColor,
-                        fontSize = 16.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
+
+                    Row(modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+
+                        Column(modifier = Modifier) {
+                            Text(
+                                text = "ENTRANT · DISCOVER",
+                                color = SubText,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.75.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(top = 20.dp),
+                            )
+                            Text(
+                                text = "Find your next campsite",
+                                color = HeaderColor,
+                                fontSize = 16.sp,
+                                lineHeight = 21.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 3.dp),
+                            )
+                        }
+
+                        //Spacer(modifier = Modifier.width(32.dp))
+
+                        TextButton(
+                            onClick = { onQrScan() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = Color.Black
+                            )
+                        ) { Text("Scan QR Code") }
+
+                    }
 
                     // Uses our custom function since it fits better that way
                     TrailDrawSearchBar(
