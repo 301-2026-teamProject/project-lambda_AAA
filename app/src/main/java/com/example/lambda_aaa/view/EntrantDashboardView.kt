@@ -62,7 +62,15 @@ import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.helper.DateField
 import com.example.lambda_aaa.helper.formatDateRangeLabel
 import com.example.lambda_aaa.model.Role
+import com.example.lambda_aaa.view.theme.DarkModeToggle
 import java.time.LocalDate
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
 //import com.example.lambda_aaa.model.LotteryRepository
 
 /**
@@ -150,6 +158,7 @@ fun EntrantDashboardView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 14.dp),
+
                     )
 
                     // Displays all the filters (to be fixed soon)
@@ -278,7 +287,7 @@ private fun TopBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(62.dp)
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -299,6 +308,7 @@ private fun TopBar(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            DarkModeToggle()
         }
         Spacer(modifier = Modifier.weight(1f))
 
@@ -333,7 +343,7 @@ private fun TopBar(
         Surface(
             onClick = onNotificationsClick,
             shape = RoundedCornerShape(14.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, BorderColor),
             modifier = Modifier.size(40.dp),
         ) {
@@ -368,7 +378,7 @@ private fun TrailDrawSearchBar(
     Surface(
         modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(15.dp),
-        color = Color.White,
+        color = Background,
         border = BorderStroke(1.dp, BorderColor),
     ) {
         Row(
@@ -380,7 +390,7 @@ private fun TrailDrawSearchBar(
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = "Search",
-                tint = HeaderColor,
+                tint = AddGreen,
                 modifier = Modifier.size(19.dp),
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -470,7 +480,7 @@ private fun FilterButton(onClick: () -> Unit) {
         onClick = onClick, // Clickable surface because regular buttons look bad
         modifier = Modifier.size(width = 56.dp, height = 48.dp),
         shape = RoundedCornerShape(13.dp),
-        color = Color.White,
+        color = Background,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor),
     ) {
@@ -530,7 +540,7 @@ private fun CampsiteFiltersDialog(
     // Changes: None, I just used this as a reference so I can make a 'pop-up' tab to select filters
     AlertDialog(
         onDismissRequest = onDismiss, // Used to exit the tab
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
         title = {
             Text(
@@ -722,7 +732,7 @@ private fun DropdownSelector(
         Surface(
             onClick = { expanded = true }, // Shows the options when clicked :)
             shape = RoundedCornerShape(12.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, BorderColor),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -748,7 +758,7 @@ private fun DropdownSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Color.White),
+            modifier = Modifier.background(MaterialTheme.colorScheme.surface),
         ) {
             // Goes through our list of 'options' (a list) and makes a selectable box for each
             options.distinct().forEach { option ->

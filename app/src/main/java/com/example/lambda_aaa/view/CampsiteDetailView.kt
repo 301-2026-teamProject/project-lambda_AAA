@@ -41,6 +41,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
 
 @Composable
 fun CampsiteDetailView(
@@ -121,7 +127,7 @@ internal fun CampsiteDetailContent(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.campsite_details), style = MaterialTheme.typography.titleMedium) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White, titleContentColor = HeaderColor),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = HeaderColor),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = HeaderColor)
@@ -155,10 +161,10 @@ internal fun CampsiteDetailContent(
                                 .padding(top = 36.dp, start = 16.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(campsite.name, color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                            Text(campsite.name, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                            Text(campsite.address.ifBlank { stringResource(R.string.location_unavailable) }, color = Color.White)
-                            Text(ratingText(campsite), color = Color.White)
+                            Text(campsite.address.ifBlank { stringResource(R.string.location_unavailable) }, color = MaterialTheme.colorScheme.onSurface)
+                            Text(ratingText(campsite), color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
@@ -166,7 +172,8 @@ internal fun CampsiteDetailContent(
                 if (campsite.tags.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         campsite.tags.forEach { tag ->
-                            Surface(shape = RoundedCornerShape(12.dp), color = Color.White, contentColor = HeaderColor,
+                            Surface(shape = RoundedCornerShape(12.dp), color =
+                                MaterialTheme.colorScheme.surface, contentColor = HeaderColor,
                                 border = BorderStroke(1.dp, BorderColor)) {
                                 Text(tag, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                             }
@@ -183,7 +190,7 @@ internal fun CampsiteDetailContent(
                         .fillMaxWidth()
                         .height(41.dp),
                     shape = RoundedCornerShape(13.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, BorderColor)
                 ) {
                     Box(
@@ -212,8 +219,8 @@ internal fun CampsiteDetailContent(
                         Button(
                             onClick = { onRate(campsite.cid) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent,
-                                contentColor = Color.White
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             )
                         ) { Text("Rate Campsite") }
                     }
@@ -238,7 +245,7 @@ internal fun CampsiteDetailContent(
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = HeaderColor),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = HeaderColor),
                     ) {
                         Icon(Icons.Default.LocationOn, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -393,7 +400,7 @@ internal fun CampsiteLotteriesSection(
 
 @Composable
 private fun DetailSection(title: String, value: String) {
-    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, contentColor = HeaderColor,
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, BorderColor)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })

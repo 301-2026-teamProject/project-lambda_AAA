@@ -40,7 +40,9 @@ import com.example.lambda_aaa.R
 import com.example.lambda_aaa.controller.AdminNotificationController
 import com.example.lambda_aaa.model.AppNotification
 import com.example.lambda_aaa.model.NotificationType
-
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminNotificationView(
@@ -58,7 +60,7 @@ fun AdminNotificationView(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("View All Notification Logs", style = MaterialTheme.typography.titleMedium) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White, titleContentColor = HeaderColor),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = HeaderColor),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = HeaderColor)
@@ -114,7 +116,7 @@ private fun NotificationCard(
     }
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor)
     ) {

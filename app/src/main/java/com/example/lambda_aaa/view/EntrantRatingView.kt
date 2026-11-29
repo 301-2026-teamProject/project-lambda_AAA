@@ -45,6 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.Rating
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
+import androidx.compose.material3.MaterialTheme
 
 /**
  * Implements the Rating screen for Entrants to rate campsites found in the dashboard.
@@ -169,7 +177,7 @@ fun EntrantRatingView (
                         TextButton(
                             onClick = onCancel,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White, contentColor = Color.Black),
+                                containerColor = MaterialTheme.colorScheme.surface, contentColor = Color.Black),
                             shape = RectangleShape,
                             border = BorderStroke(width = 1.5.dp, color = Color.Gray)
                         ) {
@@ -191,7 +199,7 @@ fun EntrantRatingView (
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF246B45), contentColor = Color.White),
+                                containerColor = Color(0xFF246B45), contentColor = MaterialTheme.colorScheme.surface),
                             shape = RectangleShape,
                         ) {
                             Text("SUBMIT RATING")

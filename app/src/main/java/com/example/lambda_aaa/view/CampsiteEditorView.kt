@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.google.firebase.firestore.GeoPoint
 import java.math.RoundingMode
 import kotlin.math.roundToInt
+import com.example.lambda_aaa.ui.theme.SubText
 
 /**
  * View: only displays state from the controller and forwards the Save click.

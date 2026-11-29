@@ -30,6 +30,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.example.lambda_aaa.model.Role
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.view.theme.DarkModeToggle
 
 @Composable
 fun CampsiteOwnerView(
@@ -225,7 +232,7 @@ private fun TopBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(62.dp)
-            .background(Color.White)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -244,6 +251,7 @@ private fun TopBar(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            DarkModeToggle()
         }
         Spacer(modifier = Modifier.weight(1f))
 
@@ -278,7 +286,7 @@ private fun TopBar(
         Surface(
             onClick = onSentNotifications,
             shape = RoundedCornerShape(14.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, BorderColor),
             modifier = Modifier.size(40.dp),
         ) {
@@ -316,7 +324,7 @@ private fun RegisterCampsiteButton(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Outlined.Add,
                 contentDescription = "Add campsite",
-                tint = Color.White,
+                tint = MaterialTheme.colorScheme.surface,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 15.dp)
@@ -328,7 +336,7 @@ private fun RegisterCampsiteButton(onClick: () -> Unit) {
                 text = "Register campsite",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.surface
             )
         }
     }
@@ -342,7 +350,7 @@ private fun CampsiteCard(campsite: Campsite, onClick: () -> Unit) {
             .clickable {
                 onClick() // You can click it to open the menu
             },
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, BorderColor)
     ) {
@@ -437,7 +445,7 @@ private fun StatCard(
 ) {
     Surface(
         modifier = modifier.height(74.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(17.dp),
         border = BorderStroke(1.dp, BorderColor)
     ) {
@@ -478,7 +486,7 @@ private fun AttentionCard(
                 onClick() // clicky
             },
 
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(17.dp),
         border = BorderStroke(1.dp, BorderColor)
     ) {
