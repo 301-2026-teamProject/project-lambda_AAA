@@ -69,6 +69,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import com.example.lambda_aaa.model.LotteryRepository
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
+import androidx.compose.material3.MaterialTheme
+
 
 /**
  * Implements the UI from the GitHub GUI mockup of Lottery Waitlist Screen
@@ -180,14 +189,14 @@ fun LotteryWaitlistView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(62.dp)
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.surface)
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, BorderColor),
                     modifier = Modifier.size(40.dp),
                 ) {
@@ -216,7 +225,7 @@ fun LotteryWaitlistView(
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, BorderColor),
                     modifier = Modifier.size(40.dp),
                 ) {
@@ -298,8 +307,8 @@ fun LotteryWaitlistView(
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color.Transparent,
-                                    contentColor = Color.White
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
                                 )
                             ) { Text("Draw winners") }
                         }
@@ -321,7 +330,7 @@ fun LotteryWaitlistView(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, BorderColor),
                             modifier = Modifier.fillMaxWidth(0.28f),
                         ) {
@@ -341,7 +350,7 @@ fun LotteryWaitlistView(
 
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, BorderColor),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -390,7 +399,7 @@ fun LotteryWaitlistView(
                 item {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, BorderColor),
                         modifier = Modifier.fillMaxWidth(1f)
                     ) {

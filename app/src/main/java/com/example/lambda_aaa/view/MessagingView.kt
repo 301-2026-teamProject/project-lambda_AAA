@@ -47,6 +47,13 @@ import com.example.lambda_aaa.controller.MessagingController
 import com.example.lambda_aaa.model.MessageContact
 import com.example.lambda_aaa.model.Role
 import kotlinx.coroutines.launch
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
 
 private const val MAX_MESSAGE_LENGTH = 500
 
@@ -79,7 +86,7 @@ fun MessagingView(
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White,
+                    containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = HeaderColor
                 ),
                 navigationIcon = {
@@ -144,7 +151,7 @@ private fun ContactCard(contact: MessageContact, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor),
     ) {
@@ -168,7 +175,7 @@ private fun SendMessageDialog(
     var text by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!isSending) onDismiss() },
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Message ${contact.name}") },
         text = {
             OutlinedTextField(

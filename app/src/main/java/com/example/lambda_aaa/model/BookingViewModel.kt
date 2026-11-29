@@ -20,10 +20,11 @@ data class BookingUiState(
     val saving: Boolean = false,
     val reservation: Reservation? = null,
     val declined: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val guestCount: Int =1
 ) {
     val canBook: Boolean get() = !loading && !datesLoading && !saving && !declined && reservation == null && rulesAccepted &&
-        period?.let { isReservable(it, available) } == true
+        period?.let { isReservable(it, available) } == true && campsite?.let { guestCount in 1..it.maxOccupancy } == true
 }
 
 class BookingViewModel(
@@ -79,15 +80,22 @@ class BookingViewModel(
 
     fun acceptRules(accepted: Boolean) { if (!state.saving) state = state.copy(rulesAccepted = accepted) }
 
+    fun changeGuestCount(count: Int ){
+        if (state.saving) return
+        state = state.copy(guestCount = count)
+
+    }
+
     fun book() {
         if (!state.canBook) return
         val opportunity = state.opportunity ?: return
         val campsite = state.campsite ?: return
         val period = state.period ?: return
+        val guestCount = state.guestCount
         state = state.copy(saving = true, error = null)
         viewModelScope.launch {
             try {
-                val reservation = repository.book(opportunity, userId, campsite.cid, period, state.rulesAccepted)
+                val reservation = repository.book(opportunity, userId, campsite.cid, period, state.rulesAccepted, guestCount = guestCount)
                 state = state.copy(saving = false, reservation = reservation)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

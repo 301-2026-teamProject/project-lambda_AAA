@@ -33,6 +33,15 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
+import androidx.compose.material3.MaterialTheme
+
 
 /**
  * Read-only card for displaying a single campsite rating.
@@ -53,7 +62,7 @@ fun RatingCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = HeaderColor,
         border = BorderStroke(1.dp, BorderColor),
     ) {
@@ -98,7 +107,7 @@ fun RatingCard(
                     onClick = { onClick(rating.rid) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AddGreen,
-                        contentColor = Color.White,
+                        contentColor = MaterialTheme.colorScheme.surface,
                     )
                 ) {
                     Text("Remove Rating")
