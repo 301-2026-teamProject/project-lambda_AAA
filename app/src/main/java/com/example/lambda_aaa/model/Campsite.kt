@@ -12,6 +12,12 @@ data class DateRange(val start: LocalDate, val end: LocalDate) {
     }
     fun overlaps(other: DateRange): Boolean =
         start.isBefore(other.end) && other.start.isBefore(end)
+
+    /** Every date from [start] to [end], both included. */
+    fun days(): List<LocalDate> =
+        generateSequence(start) { it.plusDays(1) }
+            .takeWhile { !it.isAfter(end) }
+            .toList()
 }
 
 data class Campsite(

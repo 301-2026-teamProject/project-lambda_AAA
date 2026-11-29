@@ -21,6 +21,7 @@ import com.example.lambda_aaa.ui.theme.ForestGreen
 import com.example.lambda_aaa.ui.theme.LightGreen
 import com.example.lambda_aaa.ui.theme.DarkForestGreen
 import com.example.lambda_aaa.model.Campsite
+import androidx.compose.ui.unit.sp
 
 /**
  * Screen for owner to view their campsites
@@ -47,6 +48,7 @@ fun OwnerCampsiteView(
             text = "Campsites",
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold,
+            fontSize = 24.sp,
             color = MaterialTheme.colorScheme.onBackground
         )
 

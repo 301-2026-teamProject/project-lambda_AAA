@@ -27,8 +27,13 @@ import com.example.lambda_aaa.model.ReservationItem
 import com.example.lambda_aaa.model.Reservation
 import com.example.lambda_aaa.model.ReservationStatus
 import com.example.lambda_aaa.ui.theme.LightGreen
-import java.lang.System.console
-
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.text.style.TextAlign
+import java.time.LocalDate
+import java.time.YearMonth
+import androidx.compose.ui.unit.sp
 /**
  * Screen for each of the owner's campsites reservations. Displays each reservation as a card
  * @param ownerId id of owner
@@ -61,6 +66,7 @@ fun OwnerCampsiteReservationsView(
                 text = "Reservations",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
+                fontSize = 24.sp,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
             )
@@ -82,6 +88,13 @@ fun OwnerCampsiteReservationsView(
                 Text(state.error, color = MaterialTheme.colorScheme.error)
                 println("here is my print statement " + state.error)
             }
+            state.selectedView == ReservationView.BOOKED -> BookedDatesCalendar(
+                month = state.displayedMonth,
+                bookedDates = state.bookedDates,
+                onPrevious = viewModel::previousMonth,
+                onNext = viewModel::nextMonth,
+                onToday = viewModel::goToCurrentMonth
+            )
             state.visible.isEmpty() -> Text(
                 "No ${state.selectedView.label.lowercase()} reservations.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -229,4 +242,109 @@ private fun StatusBadge(reservation: Reservation) {
             .background(color, RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
+}
+
+private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
+private val weekdayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
+
+@Composable
+fun BookedDatesCalendar(
+    month: YearMonth,
+    bookedDates: Set<LocalDate>,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToday: () -> Unit,
+    today: LocalDate = LocalDate.now()
+) {
+    // Blank cells before the 1st, so it lands under the right weekday (Monday = 1)
+    val leadingBlanks = month.atDay(1).dayOfWeek.value - 1
+    val cells: List<LocalDate?> =
+        List(leadingBlanks) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onPrevious) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+            }
+            Text(
+                month.format(monthFormat),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            IconButton(onClick = onNext) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+            }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onToday) {
+                Text("Today", color = ForestGreen, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Row {
+            weekdayLabels.forEach { label ->
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        cells.chunked(7).forEach { week ->
+            Row {
+                week.forEach { date ->
+                    DayCell(
+                        date = date,
+                        isToday = date == today,
+                        isBooked = date != null && date in bookedDates,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // Pad the last week so its days stay in the right columns
+                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(
+    date: LocalDate?,
+    isToday: Boolean,
+    isBooked: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(if (isToday) ForestGreen else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (date != null) {
+                Text(
+                    text = date.dayOfMonth.toString(),
+                    color = if (isToday) Color.White else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        // Always reserve the dot's space so every row lines up
+        Box(
+            Modifier
+                .size(6.dp)
+                .background(if (isBooked) ForestGreen else Color.Transparent, CircleShape)
+        )
+    }
 }
