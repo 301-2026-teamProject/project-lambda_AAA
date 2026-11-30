@@ -57,7 +57,7 @@ class Reservation(
     companion object {
         fun fromMap(id: String, fields: Map<String, Any?>): Reservation {
             fun string(key: String): String =
-                fields[key] as? String ?: throw IllegalArgumentException("Missing $key")
+                (fields[key] as? String)?.trim() ?: fields[key]?.toString()?.trim() ?: ""
 
             return Reservation(
                 campsiteId = string("campsiteID"),
@@ -65,7 +65,7 @@ class Reservation(
                 entrantUid = string("entrantUID"),
                 ownerId = string("ownerID"),
                 period = DateRange(LocalDate.parse(string("start")), LocalDate.parse(string("end"))),
-                status = runCatching { ReservationStatus.valueOf(string("status")) }
+                status = runCatching { ReservationStatus.valueOf(string("status").uppercase()) }
                     .getOrDefault(ReservationStatus.ACTIVE),
                 id = id,
                 guestCount = (fields["guestCount"] as? Number)?.toInt(),
