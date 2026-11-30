@@ -80,18 +80,22 @@ fun <T> MultiSelectDropdown(
  */
 @Composable
 fun CapacityCheck(numWinners: Int?, waitlistCapacity: Int?) {
-    if (numWinners == null || waitlistCapacity == null) return  // hidden until both are filled in
+    if (numWinners == null) return  // hidden until both are filled in
 
-    val ok = numWinners < waitlistCapacity
-    Text(
-        text = "Capacity check: $numWinners winner(s) from a maximum of $waitlistCapacity entrant(s)",
-        color = if (ok) Color(0xFF1E4620) else Color(0xFF7A1F1F),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = if (ok) Color(0xFFDDE8DC) else Color(0xFFF6DADA),
-                shape = RoundedCornerShape(12.dp)
+    if (waitlistCapacity != null) {
+        if (waitlistCapacity >= 0){
+            val ok = numWinners < waitlistCapacity
+            Text(
+                text = "Capacity check: $numWinners winner(s) from a maximum of $waitlistCapacity entrant(s)",
+                color = if (ok) Color(0xFF1E4620) else Color(0xFF7A1F1F),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = if (ok) Color(0xFFDDE8DC) else Color(0xFFF6DADA),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .padding(16.dp)
             )
-            .padding(16.dp)
-    )
+        }
+    }
 }

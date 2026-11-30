@@ -123,7 +123,7 @@ data class LotteryForm(
         val winners = numWinners
         val capacity = waitlistCapacity
 
-        if (name.isBlank() || regStart == null || regEnd == null || bookStart == null || bookEnd == null || winners == null || capacity == null
+        if (name.isBlank() || regStart == null || regEnd == null || bookStart == null || bookEnd == null || winners == null
         ) return null
 
         if (!regStart.isBefore(regEnd)) return null
@@ -138,7 +138,7 @@ data class LotteryForm(
             registrationPeriod = DateRange(regStart, regEnd),
             bookingPeriod = DateRange(bookStart, bookEnd),
             numWinners = winners,
-            waitlistCapacity = capacity
+            waitlistCapacity = capacity ?: 0
         )
     }
 }

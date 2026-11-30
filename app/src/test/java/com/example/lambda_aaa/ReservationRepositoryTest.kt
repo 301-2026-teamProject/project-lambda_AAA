@@ -303,40 +303,38 @@ class ReservationRepositoryTest {
     // ---------- getEntrantReservations ----------
 
     @Test
-    fun getEntrantReservations_returnsOnlyThatEntrant_whenTheyHaveReservations() {
+    fun getEntrantReservations_filtersByEntrant() {
+        queryReturns()
+
+        entrantReservations("entrant1")
+
+        verify { collection.whereEqualTo("entrantUID", "entrant1") }
+    }
+
+    @Test
+    fun getEntrantReservations_returnsAndGroupsWhatTheQueryFinds() {
         queryReturns(
-            res("mine", 1, 3, entrant = "entrant1"),
-            res("theirs", 1, 3, entrant = "entrant2", campsite = "c2")
+            res("upcoming", 5, 7),
+            res("past", -10, -5),
+            res("cancelled", 5, 7, ReservationStatus.CANCELLED)
         )
 
         val (ok, grouped, _) = entrantReservations("entrant1")
 
         assertTrue(ok)
-        assertEquals(setOf("mine"), grouped!!.ids())
+        assertEquals(listOf("upcoming"), grouped!!.active.map { it.id })
+        assertEquals(listOf("past"), grouped.past.map { it.id })
+        assertEquals(listOf("cancelled"), grouped.cancelled.map { it.id })
     }
 
     @Test
-    fun getEntrantReservations_matchesIgnoringCaseAndSpaces() {
-        queryReturns(res("mine", 1, 3, entrant = "Entrant1"))
+    fun getEntrantReservations_noMatches_isEmpty() {
+        queryReturns()
 
-        val (_, grouped, _) = entrantReservations("  entrant1  ")
+        val (ok, grouped, _) = entrantReservations("entrant1")
 
-        assertEquals(setOf("mine"), grouped!!.ids())
-    }
-
-    /**
-     * Documents current behaviour: an entrant with no reservations gets EVERY
-     * reservation back, because of the `else all` fallback. This is likely a bug
-     * (entrants would see other people's bookings). If it gets fixed, change this
-     * test to expect an empty result.
-     */
-    @Test
-    fun getEntrantReservations_noMatches_currentlyReturnsEverything() {
-        queryReturns(res("someoneElses", 1, 3, entrant = "entrant2"))
-
-        val (_, grouped, _) = entrantReservations("entrant1")
-
-        assertEquals(setOf("someoneElses"), grouped!!.ids())
+        assertTrue(ok)
+        assertTrue(grouped!!.all.isEmpty())
     }
 
     @Test
