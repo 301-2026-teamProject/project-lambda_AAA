@@ -154,6 +154,6 @@ internal fun ImageCard(url: String, modifier: Modifier = Modifier) {
         fallback = fallback,
         error = fallback,
         contentScale = ContentScale.Crop,
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
     )
 }

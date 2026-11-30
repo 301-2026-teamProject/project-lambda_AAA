@@ -276,19 +276,6 @@ class CampsiteRepository {
             .addOnFailureListener { e -> onResult(false, listOf(), e.message) }
     }
 
-    fun removeCampsiteRatings(
-        cid: String,
-        rid: String,
-        onResult: (Boolean, String?) -> Unit,
-    ) {
-        campsitesRef.document(cid)
-            .collection("ratings")
-            .document(rid)
-            .delete()
-            .addOnSuccessListener { onResult(true, null) }
-            .addOnFailureListener { e -> onResult(false, e.message) }
-    }
-
     fun campsiteImageNum(
         inputID: String
     ): Int {

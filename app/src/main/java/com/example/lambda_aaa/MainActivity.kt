@@ -228,7 +228,7 @@ fun CampsiteReservationApp(
             Role.OWNER -> OwnerTabs
             else -> EntrantTabs
         }
-        val profileController = ProfileController(currentUser)
+        var profileController = ProfileController(currentUser)
         var selectedTab by rememberSaveable { mutableStateOf(selectedMenu.first().id) }
 
         DisposableEffect(Unit) {
