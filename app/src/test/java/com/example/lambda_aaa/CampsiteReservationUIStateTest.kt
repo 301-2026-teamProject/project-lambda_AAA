@@ -36,7 +36,7 @@ class CampsiteReservationsUiStateTest {
         id = id
     )
 
-    // upcoming: days +5..+7, past: -10..-5, cancelled: +5..+7, rejected: +8..+9
+    // Dates are check-in to checkout; the checkout day is not booked.
     private val grouped = OwnerReservations.from(
         listOf(
             res("upcoming", 5, 7, entrant = "alice"),
@@ -110,13 +110,15 @@ class CampsiteReservationsUiStateTest {
     @Test
     fun bookedDates_includeEveryDayOfActiveReservation() {
         val state = CampsiteReservationsUiState(grouped = grouped)
-        (5L..7L).forEach { assertTrue(today.plusDays(it) in state.bookedDates) }
+        (5L until 7L).forEach { assertTrue(today.plusDays(it) in state.bookedDates) }
+        assertFalse(today.plusDays(7) in state.bookedDates)
     }
 
     @Test
     fun bookedDates_includePastReservations() {
         val state = CampsiteReservationsUiState(grouped = grouped)
-        (-10L..-5L).forEach { assertTrue(today.plusDays(it) in state.bookedDates) }
+        (-10L until -5L).forEach { assertTrue(today.plusDays(it) in state.bookedDates) }
+        assertFalse(today.plusDays(-5) in state.bookedDates)
     }
 
     @Test
@@ -144,8 +146,8 @@ class CampsiteReservationsUiStateTest {
         )
         val state = CampsiteReservationsUiState(grouped = backToBack)
 
-        // Days +1..+5 inclusive = 5 dates, with +3 counted once
-        assertEquals(5, state.bookedDates.size)
+        // Nights +1..+4 are booked; +3 is a checkout and check-in day.
+        assertEquals(4, state.bookedDates.size)
     }
 
     @Test

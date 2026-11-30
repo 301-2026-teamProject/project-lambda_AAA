@@ -2,6 +2,9 @@ package com.example.lambda_aaa.controller
 
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.Rating
+import io.mockk.coEvery
+import io.mockk.coVerify
+import kotlinx.coroutines.Dispatchers
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -37,7 +40,7 @@ class AdminRatingControllerTest {
     }
 
     private fun stubRemove(success: Boolean, msg: String? = null) {
-        every { repo.removeCampsiteRatings(cid, any(), any()) } answers {
+        coEvery { repo.removeCampsiteRatings(cid, any(), any()) } answers {
             thirdArg<(Boolean, String?) -> Unit>().invoke(success, msg)
         }
     }
@@ -46,7 +49,7 @@ class AdminRatingControllerTest {
     fun init_loadsRatingsForTheGivenCampsite() {
         stubRatings(true, listOf(rating("r1"), rating("r2", 2)))
 
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         verify(exactly = 1) { repo.getCampsiteRatings(cid, any()) }
         assertEquals(listOf("r1", "r2"), controller.ratings.map { it.rid })
@@ -59,7 +62,7 @@ class AdminRatingControllerTest {
         val callback = slot<(Boolean, List<Rating>, String?) -> Unit>()
         every { repo.getCampsiteRatings(cid, capture(callback)) } returns Unit
 
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         assertTrue(controller.isLoading)
         assertTrue(controller.ratings.isEmpty())
@@ -74,7 +77,7 @@ class AdminRatingControllerTest {
     fun init_noRatings_givesEmptyListWithoutError() {
         stubRatings(true, emptyList())
 
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         assertTrue(controller.ratings.isEmpty())
         assertNull(controller.errorMessage)
@@ -85,7 +88,7 @@ class AdminRatingControllerTest {
     fun init_failure_setsErrorMessage() {
         stubRatings(false, msg = "unavailable")
 
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         assertEquals("Failed to load ratings: unavailable", controller.errorMessage)
         assertTrue(controller.ratings.isEmpty())
@@ -95,7 +98,7 @@ class AdminRatingControllerTest {
     @Test
     fun refresh_clearsPreviousErrorAndShowsNewRatings() {
         stubRatings(false, msg = "offline")
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
         assertEquals("Failed to load ratings: offline", controller.errorMessage)
 
         stubRatings(true, listOf(rating("r9")))
@@ -109,7 +112,7 @@ class AdminRatingControllerTest {
     @Test
     fun refresh_setsLoadingWhileInFlight() {
         stubRatings(true, listOf(rating("r1")))
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         val callback = slot<(Boolean, List<Rating>, String?) -> Unit>()
         every { repo.getCampsiteRatings(cid, capture(callback)) } returns Unit
@@ -123,12 +126,12 @@ class AdminRatingControllerTest {
     fun removeRating_success_forwardsCampsiteAndRatingIdAndReportsSuccess() {
         stubRatings(true, listOf(rating("r1")))
         stubRemove(true)
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         var result: Pair<Boolean, String?>? = null
         controller.removeRating("r1") { ok, msg -> result = ok to msg }
 
-        verify(exactly = 1) { repo.removeCampsiteRatings(cid, "r1", any()) }
+        coVerify(exactly = 1) { repo.removeCampsiteRatings(cid, "r1", any()) }
         assertEquals(true to null, result)
     }
 
@@ -136,7 +139,7 @@ class AdminRatingControllerTest {
     fun removeRating_failure_reportsErrorMessage() {
         stubRatings(true, listOf(rating("r1")))
         stubRemove(false, "not found")
-        val controller = AdminRatingController(cid, repo)
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
 
         var result: Pair<Boolean, String?>? = null
         controller.removeRating("r1") { ok, msg -> result = ok to msg }
@@ -144,21 +147,14 @@ class AdminRatingControllerTest {
         assertEquals(false to "not found", result)
     }
 
-    /**
-     * removeRating does not update the local list itself; the view calls refresh() (note the view
-     * currently calls refresh() *before* removing, which is why the removed rating can linger).
-     */
     @Test
-    fun removeRating_doesNotChangeLocalListUntilRefreshed() {
+    fun removeRating_refreshesLocalListAfterSuccessfulWrite() {
         stubRatings(true, listOf(rating("r1"), rating("r2")))
         stubRemove(true)
-        val controller = AdminRatingController(cid, repo)
-
-        controller.removeRating("r1") { _, _ -> }
-        assertEquals(listOf("r1", "r2"), controller.ratings.map { it.rid })
-
+        val controller = AdminRatingController(cid, repo, Dispatchers.Unconfined)
         stubRatings(true, listOf(rating("r2")))
-        controller.refresh()
+        controller.removeRating("r1") { _, _ -> }
         assertEquals(listOf("r2"), controller.ratings.map { it.rid })
+        verify(exactly = 2) { repo.getCampsiteRatings(cid, any()) }
     }
 }

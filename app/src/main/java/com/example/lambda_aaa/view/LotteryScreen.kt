@@ -60,7 +60,7 @@ fun CreateLotteryScreen(
     createViewModel: CreateLotteryViewModel = viewModel()
 ) {
     var form by remember { mutableStateOf(LotteryForm()) }
-    val lottery = form.toLotteryOrNull()
+    val lottery = form.toLotteryOrNull(ownerId)
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ownerId) { createViewModel.loadOwners(ownerId) }
@@ -221,7 +221,7 @@ fun EditLotteryScreen(
     onClose: () -> Unit,
     viewModel: LotteryViewModel = viewModel()
 ) {
-    var form by remember { mutableStateOf(LotteryForm(campsiteIDs = lottery.campsiteIDs, name = lottery.name, regStart =  lottery.registrationPeriod!!.start, regEnd =  lottery.registrationPeriod!!.end, bookStart =  lottery.bookingPeriod!!.start, bookEnd =  lottery.bookingPeriod!!.end, winnersText =  lottery.numWinners.toString(), capacityText =  lottery.waitlistCapacity.toString())) }
+    var form by remember { mutableStateOf(LotteryForm(collaboratorIds = lottery.ownerIds.toSet(), campsiteIDs = lottery.campsiteIDs, name = lottery.name, regStart =  lottery.registrationPeriod!!.start, regEnd =  lottery.registrationPeriod!!.end, bookStart =  lottery.bookingPeriod!!.start, bookEnd =  lottery.bookingPeriod!!.end, winnersText =  lottery.numWinners.toString(), capacityText =  lottery.waitlistCapacity.toString())) }
     val updatedLottery = form.toLotteryOrNull() // Basically the format of a lottery
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }

@@ -215,7 +215,7 @@ class OwnerCampsiteReservationsViewModelTest {
         viewModel.load(owner, campsite)
 
         assertEquals(
-            setOf(today.plusDays(2), today.plusDays(3), today.plusDays(4)),
+            setOf(today.plusDays(2), today.plusDays(3)),
             viewModel.uiState.bookedDates
         )
     }
