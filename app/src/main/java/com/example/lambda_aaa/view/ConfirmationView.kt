@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.lambda_aaa.R
 import com.example.lambda_aaa.controller.CampsiteManagementController
@@ -56,13 +55,21 @@ import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
 import com.example.lambda_aaa.ui.theme.HeaderColor
 import com.example.lambda_aaa.ui.theme.SubText
-import com.example.lambda_aaa.ui.theme.AddGreen
-import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 
+/**
+ * Provides the Admin methods to search for and select a Campsite/Profile/Image.
+ *
+ * @param inputType used to understand what type the selected card if (i.e. either Campsite, Profile, or Image)
+ * @param inputID the ID of the selected Campsite/Profile, or an Image URL
+ * @param campsiteRepo the repository that holds campsites
+ * @param userRepo the repository that holds profiles
+ * @param onClickAdminRating callback used to view ratings for a Campsite.
+ * @param onBack callback used when exiting this screen, or when a transaction is complete.
+ * @return nothing
+ */
 @Composable
 fun ConfirmationView(
-    navController: NavController,
     inputType: String,
     inputID: String,
     campsiteRepo: CampsiteRepository,
@@ -129,7 +136,6 @@ fun ConfirmationView(
         TopBar(
             onBack = onBack,
             browseOption = inputType,
-            onExtra = {}
         )
 
         // This Column encapsulates the rest of the Screen
@@ -469,11 +475,17 @@ fun ConfirmationView(
     }
 }
 
+/**
+ * Provides the header bar along with some basic operations
+ *
+ * @param onBack used to exit this screen and return to the last
+ * @param browseOption used to print the item the admin is searching for (i.e. campsite, profile, image)
+ * @return nothing
+ */
 @Composable
 private fun TopBar(
     onBack: () -> Unit,
     browseOption: String,
-    onExtra: () -> Unit
 ) {
 
     Column {
@@ -515,28 +527,6 @@ private fun TopBar(
                 modifier = Modifier.align(Alignment.Center)
             )
 
-            // Dropdown menu for searchable results
-            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                // This part is just the textbox that you click to open the list of options
-                Surface(
-                    onClick = onExtra,
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, BorderColor)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MoreHoriz,
-                            contentDescription = "Filter",
-                            tint = HeaderColor,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
         }
         // Bottom divider
         Box(
@@ -548,6 +538,13 @@ private fun TopBar(
     }
 }
 
+/**
+ * Neatly prints a box filled with a text description.
+ *
+ * @param headerText holds the name for the header of a text section
+ * @param summary used to print the body of a text message
+ * @return nothing
+ */
 @Composable
 private fun SummaryCard(
     headerText: String,

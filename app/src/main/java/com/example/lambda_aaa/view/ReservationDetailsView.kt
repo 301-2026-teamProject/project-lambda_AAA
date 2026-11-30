@@ -1,5 +1,11 @@
 package com.example.lambda_aaa.view
 
+import android.content.ContentValues
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -11,9 +17,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.lambda_aaa.model.CsvFormatter
 import com.example.lambda_aaa.model.Reservation
 import com.example.lambda_aaa.model.ReservationStatus
 import com.example.lambda_aaa.ui.theme.Background
@@ -21,6 +29,8 @@ import com.example.lambda_aaa.ui.theme.BorderColor
 import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.HeaderColor
 import com.example.lambda_aaa.ui.theme.SubText
+import java.io.File
+import java.io.FileOutputStream
 
 @Composable
 fun ReservationDetailsView(
@@ -29,6 +39,7 @@ fun ReservationDetailsView(
     onCancel: () -> Unit
 ) {
     var show by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     BackHandler { onBack() }
     val dismiss = { show = false }
     if (show) {
@@ -126,13 +137,24 @@ fun ReservationDetailsView(
                     HorizontalDivider(color = BorderColor, thickness = 1.dp)
                     Detail(label = "Campsite ID", value = reservation.campsiteId)
                     Detail(label = "Lottery ID", value = reservation.lotteryId)
-                    Detail(label = "Owner ID", value = reservation.ownerId)
                     Detail(label = "Dates", value = "${reservation.period.start} – ${reservation.period.end}")
                     if (reservation.guestCount != null) {
                         Detail(label = "Guests", value = "${reservation.guestCount}")
                     }
                     PolicyAcceptanceText(reservation.rulesAcceptedAt)
                 }
+            }
+            Button(
+                onClick = {
+                    val csv = CsvFormatter.formatReservation(reservation)
+                    val filename = "Reservation_${reservation.id.take(8)}.csv"
+                    save(context, csv, filename)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text("Download CSV", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             if (!reservation.isPast() && reservation.status == ReservationStatus.ACTIVE) {
                 Button(
@@ -146,6 +168,37 @@ fun ReservationDetailsView(
             }
         }
     }
+}
+private fun save(context: Context, csvContent: String, filename: String) {
+    var success = false
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                put(MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+            if (uri != null) {
+                resolver.openOutputStream(uri)?.use { out ->
+                    out.write(csvContent.toByteArray())
+                    success = true
+                }
+            }
+        } else {
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            val file = File(downloadsDir, filename)
+            FileOutputStream(file).use { out ->
+                out.write(csvContent.toByteArray())
+                success = true
+            }
+        }
+    } catch (_: Exception) {
+        success = false
+    }
+    val msg = if (success) "Downloaded '$filename'." else "Failed to save."
+    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 }
 @Composable
 private fun Detail(label: String, value: String) {
