@@ -29,11 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import com.example.lambda_aaa.controller.SearchController
 import androidx.compose.material3.Button
 import androidx.compose.runtime.remember
@@ -50,9 +48,18 @@ import com.example.lambda_aaa.ui.theme.SubText
 import com.example.lambda_aaa.view.theme.DarkModeToggle
 import androidx.compose.material3.MaterialTheme
 
+/**
+ * Provides a dashboard for owners to view their basic actions.
+ *
+ * @param repo used to look up entries in the Campsite/Profile/Image Repositories.
+ * @param roles used to display what roles the admin can swap to.
+ * @param onSwitchRole callback used to change screen based on which role the Admin selected.
+ * @param onOpenCard callback used to open a new screen when selecting a browse option.
+ * @param onOpenLogs callback used to open the notifications tab.
+ * @return nothing
+ */
 @Composable
 fun AdminDashboardView (
-    navController: NavController,
     repo: SearchController,
     roles: List<Role>,
     onSwitchRole: (Role) -> Unit = {},
@@ -125,14 +132,14 @@ fun AdminDashboardView (
             ) {
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    number = "Placeholder",
+                    number =  repo.fetchImageNum().toString(),
                     label = "Images"
                 )
 
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    number = "Placeholder",
-                    label = "Flagged items"
+                    number = repo.fetchBanProfileNum().toString(),
+                    label = "Banned Users"
                 )
             }
 
@@ -225,6 +232,13 @@ fun AdminDashboardView (
     }
 }
 
+/**
+ * Provides a Header bar for the Admin that has role-changing actions.
+ *
+ * @param roles used to display what roles the admin can swap to.
+ * @param onSwitchRole callback used to change screen based on which role the Admin selected.
+ * @return nothing
+ */
 @Composable
 private fun AdminTopBar(
     roles: List<Role>,
@@ -298,6 +312,16 @@ private fun AdminTopBar(
     }
 }
 
+/**
+ * Shows a statistic of the database to the Admin.
+ *
+ * For example, "9 profiles".
+ *
+ * @param modifier used to edit the screen arrangement
+ * @param number used to display the Number of a statistic.
+ * @param label used to display tje name of a statistic.
+ * @return nothing
+ */
 @Composable
 private fun StatCard(
     modifier: Modifier = Modifier,
@@ -336,6 +360,15 @@ private fun StatCard(
 }
 
 
+/**
+ * Provides buttons that link to different search results for the Admin.
+ *
+ * @param title used to show which search results will be shown if clicked.
+ * @param description a small description for this result.
+ * @param icon an attached image.
+ * @param onClick a callback to describe what happens when selected.
+ * @return nothing
+ */
 @Composable
 private fun AdminBrowseCard(
     title: String,

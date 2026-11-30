@@ -1,5 +1,6 @@
 package com.example.lambda_aaa.view
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,12 +13,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lambda_aaa.model.Reservation
 import com.example.lambda_aaa.model.ReservationRepository
 import com.example.lambda_aaa.model.OwnerReservations
+import com.example.lambda_aaa.model.NotificationType
+import com.example.lambda_aaa.controller.NotificationController
 import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
 import com.example.lambda_aaa.ui.theme.HeaderColor
@@ -26,14 +30,22 @@ import com.example.lambda_aaa.ui.theme.AddGreen
 import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 
+/**
+ * Displays Trips screen in the Entrant Dashboard with two tabs containing Active Reservations and Past Reservations
+ * Opens Details View when a reservation is clicked
+ * Collaborators: ReservationRepository, OwnerReservations, Reservation, ReservationDetailsView
+ */
 @Composable
 fun TripsView(entrantUid: String) {
     var selected by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reservations by remember { mutableStateOf<OwnerReservations?>(null) }
+    var selectedReservation by remember { mutableStateOf<Reservation?>(null) }
     val repo = remember { ReservationRepository() }
-    LaunchedEffect(entrantUid) {
+    val context = LocalContext.current
+    fun reload() {
+        loading = true
         repo.getEntrantReservations(entrantUid) { success, ownerRes, msg ->
             loading = false
             if (success) {
@@ -42,6 +54,35 @@ fun TripsView(entrantUid: String) {
                 error = msg ?: "Failed to load reservations."
             }
         }
+    }
+    LaunchedEffect(entrantUid) {
+        reload()
+    }
+    if (selectedReservation != null) {
+        ReservationDetailsView(
+            reservation = selectedReservation!!,
+            onBack = { selectedReservation = null },
+            onCancel = {
+                val targetRes = selectedReservation!!
+                repo.cancel(targetRes.id) { success, msg ->
+                    if (success) {
+                        NotificationController().sendNotification(
+                            recipientId = entrantUid,
+                            senderId = "system",
+                            lotteryId = targetRes.lotteryId,
+                            message = "Your reservation for campsite ${targetRes.campsiteId} has been cancelled.",
+                            type = NotificationType.CANCELLATION
+                        ) { _, _ -> }
+                        Toast.makeText(context, "Reservation cancelled", Toast.LENGTH_SHORT).show()
+                        selectedReservation = null
+                        reload()
+                    } else {
+                        Toast.makeText(context, msg ?: "Cancellation failed", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        )
+        return
     }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -100,7 +141,10 @@ fun TripsView(entrantUid: String) {
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             items(list) { reservation ->
-                                Card(reservation)
+                                Card(
+                                    reservation = reservation,
+                                    onClick = { selectedReservation = reservation }
+                                )
                             }
                         }
                     }
@@ -109,6 +153,9 @@ fun TripsView(entrantUid: String) {
         }
     }
 }
+/**
+ * Generates a tab for reservations in the Trips tab
+ */
 @Composable
 private fun Tab(
     text: String,
@@ -134,10 +181,19 @@ private fun Tab(
         }
     }
 }
+/**
+ * Generates a Card for individual reservations which displays campsite details
+ * Collaborators: Reservation, PolicyAcceptanceText
+ */
 @Composable
-private fun Card(reservation: Reservation) {
+private fun Card(
+    reservation: Reservation,
+    onClick: () -> Unit
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, BorderColor)

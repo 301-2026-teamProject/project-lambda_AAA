@@ -26,7 +26,7 @@ class LotteryModelTest {
     @Test
     fun toMap_fromMap_roundTrip() {
         val original = Lottery(
-            campsiteID = "c1",
+            campsiteIDs = listOf("c1"),
             name = "Test",
             bookingPeriod = DateRange(LocalDate.of(2027, 5, 14), LocalDate.of(2027, 5, 31)),
             registrationPeriod = DateRange(LocalDate.of(2027, 5, 1), LocalDate.of(2027, 5, 7)),
@@ -36,7 +36,7 @@ class LotteryModelTest {
         val copy = Lottery.fromMap(original.id, original.toMap())
 
         assertEquals(original.id, copy.id)
-        assertEquals(original.campsiteID, copy.campsiteID)
+        assertEquals(original.campsiteIDs, copy.campsiteIDs)
         assertEquals(original.name, copy.name)
         assertEquals(original.bookingPeriod, copy.bookingPeriod)
         assertEquals(original.registrationPeriod, copy.registrationPeriod)
@@ -53,7 +53,7 @@ class LotteryModelTest {
 
     @Test
     fun fromMap_missingDates_givesNullPeriods() {
-        val lottery = Lottery.fromMap("id1", mapOf("campsiteID" to "c1", "name" to "Test"))
+        val lottery = Lottery.fromMap("id1", mapOf("campsiteIDs" to listOf("c1"), "name" to "Test"))
         assertNull(lottery.bookingPeriod)
         assertNull(lottery.registrationPeriod)
     }

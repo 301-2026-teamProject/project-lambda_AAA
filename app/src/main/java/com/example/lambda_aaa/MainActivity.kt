@@ -228,7 +228,7 @@ fun CampsiteReservationApp(
             Role.OWNER -> OwnerTabs
             else -> EntrantTabs
         }
-        val profileController = ProfileController(currentUser)
+        var profileController = ProfileController(currentUser)
         var selectedTab by rememberSaveable { mutableStateOf(selectedMenu.first().id) }
 
         DisposableEffect(Unit) {
@@ -314,7 +314,9 @@ fun CampsiteReservationApp(
                         })
                 }
                 composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
-                composable("Profile") { EntrantProfileView(navController, profileController) }
+                composable("Profile") {
+                    EntrantProfileView(navController, profileController)
+                }
                 composable("EntrantNotifications") {
                     NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() },
                         onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") })
@@ -415,9 +417,11 @@ fun CampsiteReservationApp(
                     }
                 }
 
-                composable("AdminDashboard") { AdminDashboardView(navController,
+                composable("AdminDashboard") { AdminDashboardView(
                     repo = searchRepo,
-                    onOpenCard = { navController.navigate("ModerationView_${Uri.encode(it)}") },
+                    onOpenCard = {
+                        navController.navigate("ModerationView_${Uri.encode(it)}")
+                    },
                     roles = currentUser.roles,
                     onSwitchRole = { role ->
                         activeRole = role
@@ -435,7 +439,7 @@ fun CampsiteReservationApp(
                 }
                 composable("ModerationView_{destination}", arguments = listOf(navArgument("destination") { type = NavType.StringType })) { entry ->
                     val destination = entry.arguments?.getString("destination") ?: return@composable
-                    ModerationView(navController,
+                    ModerationView(
                         repo = searchRepo,
                         browseStartOption = destination,
                         selfID = currentUser.uid,
@@ -446,10 +450,14 @@ fun CampsiteReservationApp(
                 composable("ConfirmationView_{type}-{id}", arguments = listOf(navArgument("type") { type = NavType.StringType }, navArgument("id") { type = NavType.StringType })) { entry ->
                     val type = entry.arguments?.getString("type") ?: return@composable
                     val id = entry.arguments?.getString("id") ?: return@composable
-                    ConfirmationView(navController, type, id, campsiteRepo, userRepo,
+                    ConfirmationView(type, id, campsiteRepo, userRepo,
                         onClickAdminRating = { navController.navigate("AdminRatingView_${Uri.encode(id)}") },
                         onBack = {
                             searchRepo.refresh()
+                            userRepo.getProfile(currentUser.uid) { boolCheck, profile, _ ->
+                                if (boolCheck) { currentUser = profile!! }
+                            }
+                            profileController = ProfileController(currentUser)
                             navController.navigate("ModerationView_${Uri.encode(type)}")
                     })
                 }

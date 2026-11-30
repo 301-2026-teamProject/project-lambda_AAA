@@ -42,6 +42,22 @@ service cloud.firestore {
 
     match /campsites/{cid} {
       allow read, write: if true;
+
+      // Profiles use installation identity, not Firebase Auth. Validate the current rating schema;
+      // role-based authorization requires an authenticated identity and is not supplied by these checks.
+      match /ratings/{ratingId} {
+        allow read: if true;
+        allow create: if exists(/databases/$(database)/documents/campsites/$(cid))
+          && request.resource.data.keys().hasOnly(['name', 'stars', 'feedback', 'creationDate'])
+          && request.resource.data.name is string
+          && request.resource.data.stars is int
+          && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+          && request.resource.data.feedback is string
+          && request.resource.data.creationDate is timestamp
+          && request.resource.data.creationDate == request.time;
+        allow delete: if true;
+        allow update: if false;
+      }
     }
 
     match /users/{user} {
@@ -57,7 +73,9 @@ service cloud.firestore {
     }
 
     match /notifications/{id} {
-      allow read, write: if true;
+      allow read, update: if true;
+      allow create: if request.resource.data.message is string
+        && request.resource.data.message.size() <= 500;
     }
 
     // The app currently identifies profiles by installation ID, not Firebase Auth.

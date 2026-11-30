@@ -49,7 +49,9 @@ internal object CampsiteFirestoreMapper {
             val campsiteId = raw["campsiteID"] ?: (raw["campsite"] as? Map<*, *>)?.get("cid")
             require(campsiteId == null || campsiteId == id) { "Lottery belongs to a different campsite." }
             val fields = raw.entries.associate { (key, value) -> key as String to value }
-            c.lottery = Lottery.fromMap(lotteryId, fields + ("campsiteID" to id))
+            val campsiteIds = (raw["campsiteIDs"] as? List<*>)?.map { it as String } ?: listOf(id)
+            require(id in campsiteIds) { "Lottery belongs to a different campsite." }
+            c.lottery = Lottery.fromMap(lotteryId, fields + ("campsiteIDs" to campsiteIds))
         }
         return c
     }

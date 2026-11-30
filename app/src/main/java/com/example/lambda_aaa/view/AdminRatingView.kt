@@ -69,7 +69,7 @@ fun AdminRatingView(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { padding ->
         Column {
-            AdminTopBar(onBack = onBack)
+            AdminTopBar(onBack = { if (!controller.isSaving) onBack() })
 
             when {
                 controller.isLoading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -97,8 +97,8 @@ fun AdminRatingView(
                         RatingCard(
                             rating = it,
                             admin = admin,
+                            enabled = !controller.isSaving,
                             onClick = { rid ->
-                                controller.refresh()
                                 controller.removeRating(rid) { success, msg ->
                                     scope.launch {
                                         snackbarHostState.showSnackbar(

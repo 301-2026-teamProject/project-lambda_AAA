@@ -43,7 +43,7 @@ class CampsiteCardTest {
                         }
                     }
                 } else {
-                    CampsiteDetailContent(selected, false, null, {}, { selectedId = null })
+                    CampsiteDetailContent(selected, false, null, {}, { selectedId = null }, onRate = {}, onClickAdminRating = {})
                 }
             }
         }
@@ -70,7 +70,7 @@ class CampsiteCardTest {
     @Test fun missingOptionalFieldsAndEmptyLotteriesAreExplicit() {
         compose.setContent {
             CampsiteReservationTheme {
-                CampsiteDetailContent(Campsite(name = "Unnamed area"), false, null, {}, {})
+                CampsiteDetailContent(Campsite(name = "Unnamed area"), false, null, {}, {}, onRate = {}, onClickAdminRating = {})
             }
         }
         compose.onNodeWithText("Location not provided").assertIsDisplayed()
@@ -90,7 +90,7 @@ class CampsiteCardTest {
                 CampsiteDetailContent(null, loading, "Could not load campsite.", {
                     retries++
                     loading = true
-                }, {})
+                }, {}, onRate = {}, onClickAdminRating = {})
             }
         }
         compose.onNodeWithText("Could not load campsite.").assertIsDisplayed()
@@ -102,7 +102,7 @@ class CampsiteCardTest {
 
     @Test fun missingCampsiteShowsRetryInsteadOfEmptyDetails() {
         compose.setContent {
-            CampsiteReservationTheme { CampsiteDetailContent(null, false, null, {}, {}) }
+            CampsiteReservationTheme { CampsiteDetailContent(null, false, null, {}, {}, onRate = {}, onClickAdminRating = {}) }
         }
         compose.onNodeWithText("Campsite does not exist.").assertIsDisplayed()
         compose.onNodeWithText("Retry").assertIsDisplayed()
@@ -112,7 +112,7 @@ class CampsiteCardTest {
     @Test fun ownerStillHasEditAction() {
         var edits = 0
         compose.setContent {
-            CampsiteReservationTheme { CampsiteDetailContent(pine, false, null, {}, {}, { edits++ }) }
+            CampsiteReservationTheme { CampsiteDetailContent(pine, false, null, {}, {}, { edits++ }, onRate = {}, onClickAdminRating = {}) }
         }
         compose.onNodeWithText("Edit campsite").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, edits) }

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.lambda_aaa.R
 import com.example.lambda_aaa.controller.CampsiteManagementController
@@ -56,13 +55,21 @@ import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
 import com.example.lambda_aaa.ui.theme.HeaderColor
 import com.example.lambda_aaa.ui.theme.SubText
-import com.example.lambda_aaa.ui.theme.AddGreen
-import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 
+/**
+ * Provides the Admin methods to search for and select a Campsite/Profile/Image.
+ *
+ * @param inputType used to understand what type the selected card if (i.e. either Campsite, Profile, or Image)
+ * @param inputID the ID of the selected Campsite/Profile, or an Image URL
+ * @param campsiteRepo the repository that holds campsites
+ * @param userRepo the repository that holds profiles
+ * @param onClickAdminRating callback used to view ratings for a Campsite.
+ * @param onBack callback used when exiting this screen, or when a transaction is complete.
+ * @return nothing
+ */
 @Composable
 fun ConfirmationView(
-    navController: NavController,
     inputType: String,
     inputID: String,
     campsiteRepo: CampsiteRepository,
@@ -71,10 +78,11 @@ fun ConfirmationView(
     onBack: () -> Unit = {},
     ) {
 
-    var inputName by remember { mutableStateOf( "No Name Found") }
-    var adminReason by remember { mutableStateOf( "$inputType violates promotional-content policy.") }
-    var subLabel1 by remember { mutableStateOf( "N/A") }
-    var subLabel2 by remember { mutableStateOf( "N/A") }
+    var inputName by remember { mutableStateOf("No Name Found") }
+    var adminReason by remember { mutableStateOf("$inputType violates promotional-content policy.") }
+    var subLabel1 by remember { mutableStateOf("N/A") }
+    var subLabel2 by remember { mutableStateOf("N/A") }
+    var displayImage: String? by remember { mutableStateOf(null) }
     var inputCampsite: Campsite? = null
     var inputUser: UserProfile? = null
     val localContext = LocalContext.current
@@ -93,9 +101,11 @@ fun ConfirmationView(
                         }
                     }
                     subLabel2 = "Address: " + campsite.address
+                    displayImage = campsite.imageUrl
                 }
             }
         }
+
         "Profile" -> {
             userRepo.getProfile(inputID) { boolCheck, profile, _ ->
                 if (boolCheck) {
@@ -103,11 +113,17 @@ fun ConfirmationView(
                     inputName = profile!!.name
                     subLabel1 = "Roles: " + profile.roles.joinToString(separator = ", ")
                     subLabel2 = "ID: " + profile.uid
+                    displayImage = profile.profilePhotoUrl
                 }
             }
         }
+
         else -> {
-            onBack()
+            inputName = "Image"
+            displayImage = inputID
+            subLabel1 =
+                "Number of Campsites using this Image: ${campsiteRepo.campsiteImageNum(inputID)}"
+            subLabel2 = "Number of Profiles using this Image: ${userRepo.profileImageNum(inputID)}"
         }
     }
 
@@ -116,12 +132,10 @@ fun ConfirmationView(
         modifier = Modifier
             .fillMaxSize()
             .background(Background)
-
     ) {
         TopBar(
             onBack = onBack,
             browseOption = inputType,
-            onExtra = {}
         )
 
         // This Column encapsulates the rest of the Screen
@@ -138,17 +152,19 @@ fun ConfirmationView(
                     .padding(horizontal = 16.dp),
             ) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Background) {
-                    Box(Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 180.dp)
+                    ) {
                         val fallback = painterResource(R.drawable.campsite_placeholder)
                         AsyncImage(
-                            model = R.drawable.campsite_placeholder,
-                            contentDescription = "Doesn't matter",
+                            model = displayImage,
+                            contentDescription = null,
                             placeholder = fallback,
                             fallback = fallback,
                             error = fallback,
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.FillBounds,
                             modifier = Modifier.matchParentSize(),
                         )
 
@@ -167,8 +183,13 @@ fun ConfirmationView(
                                 .padding(top = 36.dp, start = 16.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text("Temp", color = MaterialTheme.colorScheme.surface, style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                            Text(
+                                text = inputName,
+                                color = MaterialTheme.colorScheme.surface,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
+                            )
                         }
                     }
                 }
@@ -183,7 +204,7 @@ fun ConfirmationView(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = inputName,
+                            text = "Details",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = HeaderColor
@@ -225,99 +246,55 @@ fun ConfirmationView(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // USED FOR WHEN WE HAVE PROPER REVIEWS FOR EACH CAMPSITE
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf("1").forEach { _ ->
-                        ReportSummaryCard(
-                            summary = "Placeholder"
-                        )
-                    }
-                    Surface(
-                        onClick = { },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(41.dp),
-                        shape = RoundedCornerShape(13.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, BorderColor)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Remove Report (Doesn't work)",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = HeaderColor
+                if (inputType == "Campsite") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        listOf("1").forEach { _ ->
+                            SummaryCard(
+                                headerText = "Report Summary",
+                                summary = "Placeholder"
                             )
                         }
+                        Surface(
+                            onClick = { },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(41.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, BorderColor)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Remove Report (Doesn't work)",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = HeaderColor
+                                )
+                            }
+                        }
                     }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Administrative reason",
-                    fontSize = 12.sp,
-                    color = SubText
-                )
-
-                // Editable admin remove notice
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(82.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, BorderColor)
-                ) {
-
-                    BasicTextField(
-                        value = adminReason,
-                        onValueChange =  {adminReason = it},
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 12.sp,
-                            color = HeaderColor,
-                            lineHeight = 19.sp
-                        ),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(11.dp),
-                        singleLine = false
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = BorderColor
-                ) {
-                    Text(
-                        text = "Before removing: Review active lotteries and reservations affected by this campsite.",
-                        fontSize = 12.sp,
-                        lineHeight = 21.sp,
-                        color = HeaderColor,
-                        modifier = Modifier.padding(
-                            horizontal = 13.dp,
-                            vertical = 11.dp
-                        )
+                } else if (inputType == "Image") {
+                    val shortened =
+                        if (inputID.length > 512) inputID.take(507) + " ..." else inputID
+                    SummaryCard(
+                        headerText = "Image URL",
+                        summary = shortened
                     )
                 }
 
                 if (inputType == "Profile") {
-
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    Text(
+                        text = "Administrative reason",
+                        fontSize = 12.sp,
+                        color = SubText
+                    )
+
+                    // Editable admin remove notice
                     Surface(
-                        onClick = {
-                            val userController = ProfileController(inputUser!!)
-                            userController.deleteProfileContent(localContext, false)
-                            inputUser!!.banCheck = adminReason
-                            userRepo.updateProfile(inputUser!!, inputUser!!.uid) { boolCheck, message -> if (!boolCheck) Log.e("Error", message!!)}
-                            onBack()
-                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(41.dp),
@@ -325,19 +302,55 @@ fun ConfirmationView(
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, BorderColor)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center
-                        ) {
 
+                        BasicTextField(
+                            value = adminReason,
+                            onValueChange = { adminReason = it },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 12.sp,
+                                color = HeaderColor,
+                                lineHeight = 19.sp
+                            ),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(11.dp),
+                            singleLine = false
+                        )
+                    }
+                }
+
+                if (inputType == "Campsite") {
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Editable admin remove notice
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(82.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, BorderColor)
+                    ) {
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = BorderColor
+                        ) {
                             Text(
-                                text = "Ban Profile",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = HeaderColor
+                                text = "Before removing: Review active lotteries and reservations affected by this campsite.",
+                                fontSize = 12.sp,
+                                lineHeight = 21.sp,
+                                color = HeaderColor,
+                                modifier = Modifier.padding(
+                                    horizontal = 13.dp,
+                                    vertical = 11.dp
+                                )
                             )
                         }
                     }
-                } else {
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Surface(
@@ -363,27 +376,80 @@ fun ConfirmationView(
                     }
                 }
 
+                if (inputType == "Profile") {
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Surface(
+                        onClick = {
+                            val userController = ProfileController(inputUser!!)
+                            userController.deleteProfileContent(localContext, false)
+                            inputUser!!.banCheck = adminReason
+                            userRepo.updateProfile(
+                                inputUser!!,
+                                inputUser!!.uid
+                            ) { boolCheck, message ->
+                                if (!boolCheck) Log.e(
+                                    "Error",
+                                    message!!
+                                )
+                            }
+                            onBack()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(41.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, BorderColor)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center
+                        ) {
+
+                            Text(
+                                text = "Ban Profile",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = HeaderColor
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Surface(
                     onClick = {
                         when (inputType) {
                             "Campsite" -> {
-                                val campsiteController = CampsiteManagementController(cid = inputCampsite!!.cid, uid = inputCampsite!!.ownerId, isNew = false, repository = campsiteRepo, context = localContext)
+                                val campsiteController = CampsiteManagementController(
+                                    cid = inputCampsite!!.cid,
+                                    uid = inputCampsite!!.ownerId,
+                                    isNew = false,
+                                    repository = campsiteRepo,
+                                    context = localContext
+                                )
                                 campsiteController.deleteCampsite(inputCampsite!!) { _ -> }
                                 onBack()
                             }
+
                             "Profile" -> {
                                 val userController = ProfileController(inputUser!!)
                                 userController.deleteProfileContent(localContext, true)
                                 onBack()
                             }
+
+                            "Image" -> {
+                                campsiteRepo.removeImages(inputID)
+                                userRepo.removeImages(inputID)
+                                onBack()
+                            }
+
                             else -> {
                                 onBack()
                             }
                         }
-
-
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -404,19 +470,22 @@ fun ConfirmationView(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
-
     }
 }
 
+/**
+ * Provides the header bar along with some basic operations
+ *
+ * @param onBack used to exit this screen and return to the last
+ * @param browseOption used to print the item the admin is searching for (i.e. campsite, profile, image)
+ * @return nothing
+ */
 @Composable
 private fun TopBar(
     onBack: () -> Unit,
     browseOption: String,
-    onExtra: () -> Unit
 ) {
 
     Column {
@@ -458,28 +527,6 @@ private fun TopBar(
                 modifier = Modifier.align(Alignment.Center)
             )
 
-            // Dropdown menu for searchable results
-            Box(modifier = Modifier.align(Alignment.CenterEnd) ) {
-                // This part is just the textbox that you click to open the list of options
-                Surface(
-                    onClick = onExtra,
-                    modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, BorderColor)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.MoreHoriz,
-                            contentDescription = "Filter",
-                            tint = HeaderColor,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
         }
         // Bottom divider
         Box(
@@ -491,13 +538,23 @@ private fun TopBar(
     }
 }
 
+/**
+ * Neatly prints a box filled with a text description.
+ *
+ * @param headerText holds the name for the header of a text section
+ * @param summary used to print the body of a text message
+ * @return nothing
+ */
 @Composable
-private fun ReportSummaryCard( summary: String ) {
+private fun SummaryCard(
+    headerText: String,
+    summary: String
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke( 1.dp, BorderColor)
+        border = BorderStroke(1.dp, BorderColor)
     ) {
         Column(
             modifier = Modifier.padding(
@@ -507,7 +564,7 @@ private fun ReportSummaryCard( summary: String ) {
         ) {
 
             Text(
-                text = "Report summary",
+                text = headerText,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = HeaderColor

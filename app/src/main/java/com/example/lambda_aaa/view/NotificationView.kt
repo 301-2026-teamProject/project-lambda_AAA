@@ -59,7 +59,7 @@ fun NotificationView(
         notificationController.loadNotifications(userId) { list ->
             notifications = list.filter {
                 // filter for all type of messages
-                it.type == NotificationType.OWNER_BROADCAST || it.type == NotificationType.WINNER || it.type == NotificationType.NOT_SELECTED || it.type == NotificationType.OWNER_MESSAGE || it.type == NotificationType.ENTRANT_MESSAGE
+                it.type == NotificationType.OWNER_BROADCAST || it.type == NotificationType.WINNER || it.type == NotificationType.NOT_SELECTED || it.type == NotificationType.OWNER_MESSAGE || it.type == NotificationType.ENTRANT_MESSAGE || it.type == NotificationType.CANCELLATION || it.type == NotificationType.RESERVATION_CONFIRMED
             }.sortedByDescending { it.timestamp?.toDate() }
             isLoading = false
         }
@@ -134,7 +134,7 @@ private fun NotificationCard(
         NotificationType.WINNER -> "You were selected! Choose an available date before booking."
         NotificationType.NOT_SELECTED -> "You were not selected."
         NotificationType.OWNER_BROADCAST -> "${notification.lotteryName.ifBlank { notification.lotteryId }} · ${notification.message}"
-        NotificationType.OWNER_MESSAGE, NotificationType.ENTRANT_MESSAGE -> notification.message
+        NotificationType.OWNER_MESSAGE, NotificationType.ENTRANT_MESSAGE, NotificationType.CANCELLATION -> notification.message
         else -> ""
     }
     // if notification belongs to message, also include information on sender and related lottery
@@ -165,6 +165,7 @@ private fun NotificationCard(
                     text = when (notification.type) {
                         NotificationType.WINNER -> "WINNER"
                         NotificationType.NOT_SELECTED -> "RESULT"
+                        NotificationType.CANCELLATION -> "CANCELLATION"
                         else -> "Notification"
                     },
                     fontWeight = FontWeight.Bold,

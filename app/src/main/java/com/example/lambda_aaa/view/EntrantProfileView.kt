@@ -96,30 +96,7 @@ fun EntrantProfileView(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                ) {
-                    Text(
-                        text = "ENTRANT · DISCOVER",
-                        color = SubText,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.75.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 20.dp),
-                    )
-                    Text(
-                        text = "Find your next campsite",
-                        color = HeaderColor,
-                        fontSize = 16.sp,
-                        lineHeight = 21.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
-                }
-
-                // Code for profile screen starts here
+                                // Code for profile screen starts here
                 Column (modifier = Modifier.fillMaxSize().padding(8.dp)) {
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -150,7 +127,7 @@ fun EntrantProfileView(
                         if (changeImage) {
 
                             OutlinedTextField(
-                                value = currentImageUrl,
+                                value = currentImageUrl.toString(),
                                 onValueChange = { currentImageUrl = it },
                                 label = { Text("Input new image url")},
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),

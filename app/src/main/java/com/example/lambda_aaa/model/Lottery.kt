@@ -63,9 +63,14 @@ class Lottery(
                 return raw.toInt()
             }
 
+            val campsiteIds = when (val raw = fields["campsiteIDs"] ?: fields["campsiteID"]) {
+                is List<*> -> raw.map { it as? String ?: throw IllegalArgumentException("Invalid campsiteIDs") }
+                is String -> listOf(raw)
+                else -> throw IllegalArgumentException("Missing campsiteIDs")
+            }
+            require(campsiteIds.isNotEmpty() && campsiteIds.all { it.isNotBlank() }) { "Invalid campsiteIDs" }
             return Lottery(
-                campsiteIDs = fields["campsiteIDs"] as? List<String>
-                    ?: throw IllegalArgumentException("Missing campsiteIDs"),
+                campsiteIDs = campsiteIds,
                 name = fields["name"] as? String ?: "",
                 ownerIds = (fields["ownerIDs"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
                 bookingPeriod = range("bookingPeriod"),
@@ -106,7 +111,7 @@ data class LotteryForm(
     val capacityText: String = ""
 ) {
     val numWinners: Int? get() = winnersText.toIntOrNull()
-    val waitlistCapacity: Int? get() = capacityText.toIntOrNull()
+    val waitlistCapacity: Int? get() = if (capacityText.isBlank()) 0 else capacityText.toIntOrNull()
 
     fun toggleCampsite(cid: String) = copy(
         campsiteIDs = if (cid in campsiteIDs) campsiteIDs - cid else campsiteIDs + cid
@@ -119,21 +124,23 @@ data class LotteryForm(
         collaboratorIds = collaboratorIds - uid,
         campsiteIDs = campsiteIDs - theirCampsiteIds
     )
-    fun toLotteryOrNull(): Lottery? {
+    fun toLotteryOrNull(creatorOwnerId: String? = null): Lottery? {
         val winners = numWinners
         val capacity = waitlistCapacity
 
-        if (name.isBlank() || regStart == null || regEnd == null || bookStart == null || bookEnd == null || winners == null || capacity == null
+        if (campsiteIDs.isEmpty() || campsiteIDs.any { it.isBlank() } || name.isBlank() || regStart == null || regEnd == null || bookStart == null || bookEnd == null || winners == null || capacity == null
         ) return null
 
         if (!regStart.isBefore(regEnd)) return null
         if (!bookStart.isBefore(bookEnd)) return null
         if (!regEnd.isBefore(bookStart)) return null
-        if (capacity in 1..winners) return null
+        if (winners <= 0 || capacity < 0 || (capacity > 0 && capacity < winners)) return null
+        if (collaboratorIds.any { it.isBlank() }) return null
 
         return Lottery(
             campsiteIDs = campsiteIDs,
             name = name.trim(),
+            ownerIds = (listOfNotNull(creatorOwnerId) + collaboratorIds).filter { it.isNotBlank() }.distinct(),
             registrationPeriod = DateRange(regStart, regEnd),
             bookingPeriod = DateRange(bookStart, bookEnd),
             numWinners = winners,
