@@ -128,7 +128,7 @@ private val EntrantTabs = listOf(
 private val OwnerTabs = listOf(
     ScreenTabs("OwnerHome", "Home", Icons.Outlined.Dashboard),
     ScreenTabs("OwnerCampsites", "Campsites", Icons.Outlined.Forest),
-    ScreenTabs("EntrantMessage", "Message", Icons.Filled.Email),    // owner can also message other owners as entrant
+    ScreenTabs("OwnerMessage", "Message", Icons.Filled.Email),
     ScreenTabs("OwnerLottery", "Lotteries", Icons.Filled.ConfirmationNumber),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
 )
@@ -166,7 +166,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CampsiteReservationApp(
 ) {
-    val navController = rememberNavController()
+    var sessionVersion by remember { mutableStateOf(0) }
+    val navController = androidx.compose.runtime.key(sessionVersion) { rememberNavController() }
     val campsiteRepo = remember { CampsiteRepository() }
     DisposableEffect(campsiteRepo) { onDispose { campsiteRepo.close() } }
     val lotteryRepo = remember { LotteryRepository() }
@@ -228,7 +229,7 @@ fun CampsiteReservationApp(
             Role.OWNER -> OwnerTabs
             else -> EntrantTabs
         }
-        var profileController = ProfileController(currentUser)
+        var profileController = remember(currentUser) { ProfileController(currentUser) }
         var selectedTab by rememberSaveable { mutableStateOf(selectedMenu.first().id) }
 
         DisposableEffect(Unit) {
@@ -315,11 +316,20 @@ fun CampsiteReservationApp(
                 }
                 composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
                 composable("Profile") {
-                    EntrantProfileView(navController, profileController)
+                    EntrantProfileView(navController, profileController, onDeleted = {
+                        identifiedUser = false
+                        currentUser = UserProfile()
+                        sessionVersion++
+                        identityAttempt++
+                    })
                 }
                 composable("EntrantNotifications") {
                     NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() },
                         onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") })
+                }
+                composable("OwnerMessage") {
+                    val controller = remember(currentUser.uid) { MessagingController(currentUser.uid, Role.OWNER, messagingRepo) }
+                    MessagingView(controller, onBack = { navController.popBackStack() })
                 }
                 composable("EntrantMessage") {
                     val messagingController = remember { MessagingController(currentUser.uid, Role.ENTRANT, messagingRepo) }
@@ -358,6 +368,7 @@ fun CampsiteReservationApp(
                     com.example.lambda_aaa.view.CampsiteReservationApp(
                         uid = currentUser.uid,
                         name = currentUser.name,
+                        onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") },
                         onOpenWaitlist = { selectedLotteryId ->
                             navController.navigate("OwnerLotteryWaitlist/$selectedLotteryId")
                         },

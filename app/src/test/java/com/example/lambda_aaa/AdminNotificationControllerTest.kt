@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /** Hand-written fake so no Firebase / mocking library is needed. */
@@ -139,11 +138,6 @@ class AdminNotificationControllerTest {
         assertEquals("Failed to load notification logs: network", controller.errorMessage)
     }
 
-    /**
-     * Known bug: `failed` is never reset, so after one failure the view keeps showing the error
-     * even when a retry succeeds. Remove @Ignore once refresh() sets `failed = false`.
-     */
-    @Ignore("failed is never cleared in AdminNotificationController.refresh()")
     @Test
     fun refresh_successAfterFailure_clearsFailedFlag() {
         val source = FakeNotificationDataSource().apply { success = false; message = "offline" }

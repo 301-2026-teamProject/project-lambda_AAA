@@ -1,146 +1,205 @@
 package com.example.lambda_aaa.view
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.lambda_aaa.model.Reservation
-import com.example.lambda_aaa.model.ReservationRepository
-import com.example.lambda_aaa.model.OwnerReservations
-import com.example.lambda_aaa.model.NotificationType
+import com.example.lambda_aaa.model.*
 import com.example.lambda_aaa.controller.NotificationController
 import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
-import com.example.lambda_aaa.ui.theme.HeaderColor
-import com.example.lambda_aaa.ui.theme.SubText
-import com.example.lambda_aaa.ui.theme.AddGreen
-import com.example.lambda_aaa.ui.theme.FilterSelectColor
-import com.example.lambda_aaa.ui.theme.SelectColor
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 @Composable
 fun TripsView(entrantUid: String) {
-    var selected by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var reservations by remember { mutableStateOf<OwnerReservations?>(null) }
-    var selectedReservation by remember { mutableStateOf<Reservation?>(null) }
     val repo = remember { ReservationRepository() }
-    val context = LocalContext.current
+    val campsiteRepo = remember { CampsiteRepository() }
+    DisposableEffect(campsiteRepo) { onDispose { campsiteRepo.close() } }
+    val scope = rememberCoroutineScope()
+    var refresh by remember { mutableIntStateOf(0) }
+    var loading by remember(entrantUid) { mutableStateOf(true) }
+    var loadingSites by remember(entrantUid) { mutableStateOf(false) }
+    var saving by remember(entrantUid) { mutableStateOf(false) }
+    var error by remember(entrantUid) { mutableStateOf<String?>(null) }
+    var cancelError by remember(entrantUid) { mutableStateOf<String?>(null) }
+    var reservations by remember(entrantUid) { mutableStateOf<OwnerReservations?>(null) }
+    var campsites by remember(entrantUid) { mutableStateOf(emptyMap<String, Campsite>()) }
 
-    fun reload() {
+    LaunchedEffect(entrantUid, refresh) {
         loading = true
-        repo.getEntrantReservations(entrantUid) { success, ownerRes, msg ->
-            loading = false
-            if (success) {
-                reservations = ownerRes
-            } else {
-                error = msg ?: "Failed to load reservations."
+        error = null
+        try {
+            val result = suspendCancellableCoroutine<OwnerReservations> { continuation ->
+                repo.getEntrantReservations(entrantUid) { ok, grouped, message ->
+                    if (ok && grouped != null) continuation.resume(grouped)
+                    else continuation.resumeWithException(IllegalStateException(message ?: "Could not load reservations."))
+                }
             }
+            reservations = result
+            loading = false
+            loadingSites = true
+            campsites = suspendCancellableCoroutine { continuation ->
+                campsiteRepo.getCampsites(result.all.map { it.campsiteId }.distinct()) { continuation.resume(it) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load reservations."
+        } finally {
+            loading = false
+            loadingSites = false
         }
     }
-    LaunchedEffect(entrantUid) {
-        reload()
-    }
-    if (selectedReservation != null) {
-        ReservationDetailsView(
-            reservation = selectedReservation!!,
-            onBack = { selectedReservation = null },
-            onCancel = {
-                val targetRes = selectedReservation!!
-                repo.cancel(targetRes.id) { success, msg ->
-                    if (success) {
-                        NotificationController().sendNotification(
-                            recipientId = entrantUid,
-                            senderId = "system",
-                            lotteryId = targetRes.lotteryId,
-                            message = "Your reservation for campsite ${targetRes.campsiteId} has been cancelled.",
-                            type = NotificationType.CANCELLATION
-                        ) { _, _ -> }
-                        Toast.makeText(context, "Reservation cancelled", Toast.LENGTH_SHORT).show()
-                        selectedReservation = null
-                        reload()
-                    } else {
-                        Toast.makeText(context, msg ?: "Cancellation failed", Toast.LENGTH_SHORT).show()
+    key(entrantUid) {
+        TripsContent(reservations, campsites, loading, loadingSites, error, saving, cancelError,
+            onRetry = { refresh++ }, onCancel = { reservation ->
+                if (!saving) {
+                    saving = true
+                    cancelError = null
+                    scope.launch {
+                        try {
+                            suspendCancellableCoroutine<Unit> { continuation ->
+                                repo.cancelForEntrant(reservation.id, entrantUid) { ok, message ->
+                                    if (ok) continuation.resume(Unit)
+                                    else continuation.resumeWithException(IllegalStateException(message ?: "Could not cancel reservation."))
+                                }
+                            }
+                            NotificationController().sendNotification(
+                                recipientId = entrantUid,
+                                senderId = "system",
+                                lotteryId = reservation.lotteryId,
+                                message = "Your reservation for campsite ${reservation.campsiteId} has been cancelled.",
+                                type = NotificationType.CANCELLATION
+                            ) { _, _ -> }
+                            // Replace the record so both the open details and list reflect the saved status.
+                            reservations = OwnerReservations.from(reservations?.all.orEmpty().map {
+                                if (it.id == reservation.id) Reservation.fromMap(it.id,
+                                    it.toMap() + ("status" to ReservationStatus.CANCELLED.name)) else it
+                            })
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            cancelError = e.message ?: "Could not cancel reservation. Please try again."
+                        } finally {
+                            saving = false
+                        }
                     }
                 }
-            }
-        )
-        return
+            }, onClearCancelError = { cancelError = null })
     }
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = Background,
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Tab(
-                        text = "Active reservations",
-                        selected = selected == 0,
-                        onClick = { selected = 0 },
-                        modifier = Modifier.weight(1f)
-                    )
-                    Tab(
-                        text = "Past reservations",
-                        selected = selected == 1,
-                        onClick = { selected = 1 },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-            HorizontalDivider(color = BorderColor, thickness = 1.dp)
+}
+
+/** Stateless data inputs keep the trip controls testable without a live Firestore connection. */
+@Composable
+fun TripsContent(
+    reservations: OwnerReservations?,
+    campsites: Map<String, Campsite>,
+    loading: Boolean,
+    loadingSites: Boolean,
+    error: String?,
+    saving: Boolean,
+    cancelError: String?,
+    onRetry: () -> Unit,
+    onCancel: (Reservation) -> Unit,
+    onClearCancelError: () -> Unit = {}
+) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showCancel by rememberSaveable { mutableStateOf(false) }
+    val detail = reservations?.all?.firstOrNull { it.id == selectedId }
+    BackHandler(enabled = selectedId != null) {
+        if (!saving) { selectedId = null; showCancel = false; onClearCancelError() }
+    }
+    Scaffold(containerColor = Background) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
-                loading -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    CircularProgressIndicator()
+                loading -> CircularProgressIndicator()
+                error != null -> {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                    Button(onClick = onRetry) { Text("Retry") }
                 }
-                error != null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error)
+                detail != null -> {
+                    TextButton(enabled = !saving, onClick = { selectedId = null; onClearCancelError() }) { Text("Back to trips") }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Reservation details", style = MaterialTheme.typography.headlineSmall)
+                        val campsite = campsites[detail.campsiteId]
+                        Text(campsite?.name ?: "Campsite: ${detail.campsiteId}", style = MaterialTheme.typography.titleLarge)
+                        Text("Status: ${detail.status.name.lowercase().replaceFirstChar { it.uppercase() }}")
+                        Text("Check-in: ${detail.period.start}")
+                        Text("Checkout: ${detail.period.end}")
+                        Text("Guests: ${detail.guestCount?.toString() ?: "Not recorded"}")
+                        PolicyAcceptanceText(detail.rulesAcceptedAt)
+                        Text("Reservation ID: ${detail.id}")
+                        if (loadingSites) {
+                            Text("Loading campsite details…")
+                        } else if (campsite == null) {
+                            Text("Campsite details are unavailable. Your saved reservation is shown above.")
+                            TextButton(onClick = onRetry, enabled = !saving) { Text("Retry campsite details") }
+                        } else {
+                            Text("Location: ${campsite.address}")
+                            Text("Current campsite rules", style = MaterialTheme.typography.titleMedium)
+                            Text(campsite.rulesAndPolicy.ifBlank { "No campsite rules provided." })
+                            Text("Current cancellation policy", style = MaterialTheme.typography.titleMedium)
+                            Text(campsite.cancellationPolicy.ifBlank { "No cancellation policy provided." })
+                        }
+                        ReservationReceiptButton(detail, campsite?.name ?: detail.campsiteId, enabled = !saving)
+                        cancelError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = onRetry, enabled = !saving) { Text("Refresh reservation") }
+                        }
+                        if (detail.isActive()) {
+                            Button(enabled = !saving, onClick = { showCancel = true; onClearCancelError() }) {
+                                Text(if (saving) "Cancelling…" else "Cancel reservation")
+                            }
+                        } else if (detail.status == ReservationStatus.CANCELLED) {
+                            Text("Your reservation has been cancelled. You can download its cancellation receipt above.")
+                        }
+                    }
                 }
                 else -> {
-                    val list = if (selected == 0) reservations?.active.orEmpty() else reservations?.past.orEmpty()
-                    if (list.isEmpty()) {
-                        Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-                            Text(
-                                text = if (selected == 0) "No active reservations found." else "No past reservations found.",
-                                color = SubText,
-                                fontSize = 14.sp
-                            )
+                    Text("My trips", style = MaterialTheme.typography.headlineSmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Active", "Past", "Cancelled").forEachIndexed { index, label ->
+                            FilterChip(selected = selectedTab == index, onClick = { selectedTab = index }, label = { Text(label) })
                         }
+                    }
+                    val list = when (selectedTab) {
+                        0 -> reservations?.active.orEmpty()
+                        1 -> reservations?.past.orEmpty()
+                        else -> reservations?.cancelled.orEmpty() + reservations?.rejected.orEmpty()
+                    }
+                    if (list.isEmpty()) {
+                        Text("No ${listOf("active", "past", "cancelled")[selectedTab]} reservations found.")
                     } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(list) { reservation ->
-                                Card(
-                                    reservation = reservation,
-                                    onClick = { selectedReservation = reservation }
-                                )
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(list, key = { it.id }) { reservation ->
+                                OutlinedCard(onClick = { selectedId = reservation.id; onClearCancelError() },
+                                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                                    border = BorderStroke(1.dp, BorderColor)) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(campsites[reservation.campsiteId]?.name ?: "Campsite: ${reservation.campsiteId}",
+                                            style = MaterialTheme.typography.titleMedium)
+                                        Text(reservation.status.name)
+                                        Text("Dates: ${reservation.period.start} – ${reservation.period.end}")
+                                        Text("Guests: ${reservation.guestCount?.toString() ?: "Not recorded"}")
+                                        PolicyAcceptanceText(reservation.rulesAcceptedAt)
+                                        Text("View reservation details")
+                                    }
+                                }
                             }
                         }
                     }
@@ -148,78 +207,11 @@ fun TripsView(entrantUid: String) {
             }
         }
     }
-}
-@Composable
-private fun Tab(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier
-            .height(42.dp)
-            .clickable { onClick() },
-        color = if (selected) SelectColor else MaterialTheme.colorScheme.surface,
-        contentColor = if (selected) MaterialTheme.colorScheme.surface else HeaderColor,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) SelectColor else BorderColor)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = text,
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-            )
-        }
-    }
-}
-@Composable
-private fun Card(
-    reservation: Reservation,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, BorderColor)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Campsite: ${reservation.campsiteId}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = HeaderColor
-                )
-                Surface(
-                    color = FilterSelectColor,
-                    shape = RoundedCornerShape(50.dp)
-                ) {
-                    Text(
-                        text = reservation.status.name,
-                        fontSize = 11.sp,
-                        color = HeaderColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            Text(
-                text = "Dates: ${reservation.period.start} – ${reservation.period.end}",
-                fontSize = 12.sp,
-                color = SubText
-            )
-            PolicyAcceptanceText(reservation.rulesAcceptedAt)
-        }
+    if (showCancel && detail != null) {
+        AlertDialog(onDismissRequest = { if (!saving) showCancel = false },
+            title = { Text("Cancel this reservation?") },
+            text = { Text("This releases your reserved dates. You can download a cancellation receipt from this trip afterward.") },
+            confirmButton = { TextButton(enabled = !saving, onClick = { showCancel = false; onCancel(detail) }) { Text("Confirm cancellation") } },
+            dismissButton = { TextButton(enabled = !saving, onClick = { showCancel = false }) { Text("Keep reservation") } })
     }
 }

@@ -17,7 +17,7 @@ class CreateLotteryScreenTest {
 
     @Before
     fun setUp() {
-        composeRule.setContent { CreateLotteryScreen(campsites, onClose = {}) }
+        composeRule.setContent { CreateLotteryScreen(ownerId = "owner", campsites = campsites, onClose = {}) }
     }
 
     @Test

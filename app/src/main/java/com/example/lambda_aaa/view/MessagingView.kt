@@ -113,8 +113,8 @@ fun MessagingView(
 
             controller.contacts.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                 Text(
-                    if (isOwner) "No entrants have joined your lotteries yet."
-                    else "Join a lottery to message its campsite owner.",
+                    if (isOwner) "No entrants have booked your campsites yet."
+                    else "Book a campsite to message its owner.",
                     color = SubText
                 )
             }

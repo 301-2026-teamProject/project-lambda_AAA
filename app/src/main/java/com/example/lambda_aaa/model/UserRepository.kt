@@ -168,19 +168,15 @@ class UserRepository(
         inputID: String,
         onSave: (Boolean, String) -> Unit = {_,_ ->}
     ) {
-        _profiles.forEach { profile ->
-            if (profile.profilePhotoUrl == inputID) {
-                profile.profilePhotoUrl = null
-                updateProfile(profile, profile.uid) { success, msg ->
-                    if (success) {
-                        onSave(true, "Changes applied!")
-                    } else {
-                        onSave(false, "Failed to apply changes: $msg")
-                    }
-                }
+        // Embedded images exceed Firestore's indexed string size, so compare the fetched values.
+        usersRef.get()
+            .onSuccessTask { snapshot ->
+                Tasks.whenAll(snapshot.documents.filter { it.getString("profilePhotoUrl") == inputID }.map { document ->
+                    document.reference.update("profilePhotoUrl", null)
+                })
             }
-        }
-
+            .addOnSuccessListener { onSave(true, "Changes applied!") }
+            .addOnFailureListener { onSave(false, "Failed to remove image: ${it.message}") }
     }
 
     /**

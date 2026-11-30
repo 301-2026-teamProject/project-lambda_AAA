@@ -80,9 +80,10 @@ fun <T> MultiSelectDropdown(
 fun CapacityCheck(numWinners: Int?, waitlistCapacity: Int?) {
     if (numWinners == null || waitlistCapacity == null) return  // hidden until both are filled in
 
-    val ok = numWinners < waitlistCapacity
+    val ok = numWinners > 0 && (waitlistCapacity == 0 || numWinners <= waitlistCapacity)
     Text(
-        text = "Capacity check: $numWinners winner(s) from a maximum of $waitlistCapacity entrant(s)",
+        text = if (waitlistCapacity == 0) "$numWinners winner(s), no waitlist limit"
+            else "Capacity check: $numWinners winner(s) from a maximum of $waitlistCapacity entrant(s)",
         color = if (ok) Color(0xFF1E4620) else Color(0xFF7A1F1F),
         modifier = Modifier
             .fillMaxWidth()

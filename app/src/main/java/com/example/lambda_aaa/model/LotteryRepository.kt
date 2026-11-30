@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Transaction
+import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.FieldValue
 
 /**
  * Retrieves lotteries from Firestore on startup
@@ -50,6 +52,13 @@ class LotteryRepository(private val campsiteDb: FirebaseFirestore = Firebase.fir
         saveWithAvailabilityCheck(lottery, lotteryID, true, onResult)
     }
 
+    /** Deletion cleanup preserves draw history and collaborators, including completed lotteries. */
+    fun unlinkCampsite(lotteryId: String, campsiteId: String, onResult: (Boolean, String?) -> Unit) {
+        lotteryRef.document(lotteryId).update("campsiteIDs", FieldValue.arrayRemove(campsiteId))
+            .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { onResult(false, it.message ?: "Could not unlink deleted campsite.") }
+    }
+
     private fun saveWithAvailabilityCheck(
         lottery: Lottery,
         lotteryID: String,
@@ -61,10 +70,25 @@ class LotteryRepository(private val campsiteDb: FirebaseFirestore = Firebase.fir
             onResult(false, "Choose lottery stay dates and at least one campsite.")
             return
         }
+        val registration = lottery.registrationPeriod
+        if (lottery.name.isBlank() || lottery.numWinners <= 0 || lottery.waitlistCapacity < 0 ||
+            (lottery.waitlistCapacity > 0 && lottery.waitlistCapacity < lottery.numWinners) ||
+            registration == null || !registration.start.isBefore(registration.end) ||
+            !registration.end.isBefore(period.start) || !period.start.isBefore(period.end) ||
+            lottery.campsiteIDs.any { it.isBlank() } || lottery.ownerIds.any { it.isBlank() }) {
+            onResult(false, "Choose valid dates, a positive winner count, and capacity at least the winner count (or no limit).")
+            return
+        }
         val lotteryDoc = lotteryRef.document(lotteryID)
         val campsiteDocs = lottery.campsiteIDs.distinct().map { campsiteDb.collection("campsites").document(it) }
         campsiteDb.runTransaction { transaction: Transaction ->
-            if (requireExisting) require(transaction.get(lotteryDoc).exists()) { "Lottery does not exist." }
+            val existing = transaction.get(lotteryDoc)
+            if (requireExisting) {
+                require(existing.exists()) { "Lottery does not exist." }
+                require(existing.get("drawCompletedAt") == null) { "A completed lottery cannot be edited." }
+            } else {
+                require(!existing.exists()) { "This lottery already exists. Reopen it to edit its details." }
+            }
             val campsites = campsiteDocs.map { doc ->
                 val snapshot = transaction.get(doc)
                 require(snapshot.get("availablePeriod") != null) {
@@ -79,7 +103,12 @@ class LotteryRepository(private val campsiteDb: FirebaseFirestore = Firebase.fir
                     "${campsite.name.ifBlank { campsite.cid }} must be available from ${period.start} through ${period.end}."
                 }
             }
-            transaction.set(lotteryDoc, lottery.toMap() + ("id" to lotteryID))
+            val ownerIds = (lottery.ownerIds + campsites.map { it.ownerId }).distinct()
+            ownerIds.forEach { ownerId ->
+                require(ownerId.isNotBlank() && transaction.get(campsiteDb.collection("users").document(ownerId))
+                    .getBoolean("isOwner") == true) { "A selected collaborator is no longer a campsite owner." }
+            }
+            transaction.set(lotteryDoc, lottery.toMap() + mapOf("id" to lotteryID, "ownerIDs" to ownerIds), SetOptions.merge())
         }.addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e -> onResult(false, e.message) }
     }

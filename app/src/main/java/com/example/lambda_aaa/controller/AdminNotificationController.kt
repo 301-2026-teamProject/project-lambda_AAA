@@ -35,6 +35,7 @@ class AdminNotificationController(
     fun refresh() {
         isLoading = true
         errorMessage = null
+        failed = false
         notificationDataSource.getAllNotifications { success, logs, msg ->
             if (success) {
                 this.logs = logs

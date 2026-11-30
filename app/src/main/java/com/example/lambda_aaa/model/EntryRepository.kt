@@ -1,9 +1,11 @@
 package com.example.lambda_aaa.model
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
+import com.google.firebase.firestore.FirebaseFirestore
+import java.time.LocalDate
+import java.time.ZoneId
 
-class EntryRepository {
-    private val db = Firebase.firestore
+class EntryRepository(private val db: FirebaseFirestore = Firebase.firestore) {
     private val entriesRef = db.collection("lottery_entries")
 
     /**
@@ -11,54 +13,48 @@ class EntryRepository {
      * Checks if user has already joined, and if they are WITHDRAWN to keep entrants under maxCapacity
      * Collaborators: EntryStatus, LotteryEntry, Firestore
      */
+    @Suppress("UNUSED_PARAMETER")
     fun joinWaitlist(
         lotteryId: String,
         userId: String,
         maxCapacity: Int,
         onResult: (Boolean, String?) -> Unit
     ) {
-        entriesRef.whereEqualTo("lotteryId", lotteryId)
-            .get()
-            .addOnSuccessListener { lotterySnapshot ->
-                val userSnapshot = lotterySnapshot.documents.filter { it.getString("userId") == userId }
-                val existing = userSnapshot.firstOrNull()
-                if (existing != null) {
-                    val status = existing.getString("status")
-                    if (status != EntryStatus.WITHDRAWN.name) {
-                        onResult(true, if (status == EntryStatus.WAITING.name) "Already joined." else null)
-                        return@addOnSuccessListener
+        val lotteryRef = db.collection("lotteries").document(lotteryId)
+        lotteryRef.get().addOnSuccessListener { initial ->
+            val initialVersion = initial.getLong("entryVersion") ?: 0L
+            entriesRef.whereEqualTo("lotteryId", lotteryId).get().addOnSuccessListener { query ->
+                val newEntryRef = entriesRef.document()
+                db.runTransaction { transaction ->
+                    val snapshot = transaction.get(lotteryRef)
+                    val lottery = Lottery.fromMap(lotteryId, snapshot.data
+                        ?: throw IllegalArgumentException("Lottery no longer exists."))
+                    require(lottery.isRegistrationOpen(LocalDate.now(ZoneId.of("America/Edmonton"))) &&
+                        snapshot.get("drawCompletedAt") == null) { "Registration is closed for this lottery." }
+                    require(userId.isNotBlank()) { "An entrant profile is required." }
+                    // Serializes joins so two entrants cannot both take the final waitlist place.
+                    require((snapshot.getLong("entryVersion") ?: 0L) == initialVersion) {
+                        "The waitlist changed. Please try joining again."
                     }
-                }
-                fun saveEntry() {
+                    val current = query.documents.map { transaction.get(it.reference) }.filter { it.exists() }
+                    val existing = current.firstOrNull { it.getString("userId") == userId }
+                    if (existing != null && existing.getString("status") != EntryStatus.WITHDRAWN.name) {
+                        return@runTransaction "Already joined."
+                    }
+                    val waitingCount = current.count { it.getString("status") == EntryStatus.WAITING.name }
+                    require(lottery.waitlistCapacity == 0 || waitingCount < lottery.waitlistCapacity) { "This waitlist is full." }
                     if (existing == null) {
-                        val newDocRef = entriesRef.document()
-                        val entry = LotteryEntry(
-                            id = newDocRef.id,
-                            lotteryId = lotteryId,
-                            userId = userId,
-                            status = EntryStatus.WAITING
-                        )
-                        newDocRef.set(entry.toMap())
-                            .addOnSuccessListener { onResult(true, null) }
+                        transaction.set(newEntryRef, LotteryEntry(id = newEntryRef.id, lotteryId = lotteryId,
+                            userId = userId, status = EntryStatus.WAITING).toMap())
                     } else {
-                        existing.reference.update("status", EntryStatus.WAITING.name)
-                            .addOnSuccessListener { onResult(true, null) }
+                        transaction.update(existing.reference, "status", EntryStatus.WAITING.name)
                     }
-                }
-
-                if (maxCapacity > 0) {
-                    val waitingCount = lotterySnapshot.documents.count { doc ->
-                        doc.getString("status") == EntryStatus.WAITING.name
-                    }
-                    if (waitingCount >= maxCapacity) {
-                        onResult(false, "Full.")
-                        return@addOnSuccessListener
-                    }
-                    saveEntry()
-                } else {
-                    saveEntry()
-                }
-            }
+                    transaction.update(lotteryRef, "entryVersion", initialVersion + 1)
+                    null
+                }.addOnSuccessListener { onResult(true, it) }
+                    .addOnFailureListener { onResult(false, it.message ?: "Could not join the waitlist.") }
+            }.addOnFailureListener { onResult(false, it.message ?: "Could not load the waitlist.") }
+        }.addOnFailureListener { onResult(false, it.message ?: "Could not load the lottery.") }
     }
 
     /**
@@ -78,14 +74,17 @@ class EntryRepository {
                 if (snapshotDocs.isEmpty()) {
                     onResult(true, null)
                 } else {
-                    val batch = db.batch()
-                    for (doc in snapshotDocs) {
-                        batch.update(doc.reference, "status", EntryStatus.WITHDRAWN.name)
-                    }
-                    batch.commit()
-                        .addOnSuccessListener { onResult(true, null) }
+                    db.runTransaction { transaction ->
+                        val current = snapshotDocs.map { transaction.get(it.reference) }
+                        require(current.all { it.getString("status") in listOf("WAITING", "WITHDRAWN") }) {
+                            "This entry has already been drawn and cannot leave the waitlist."
+                        }
+                        current.forEach { transaction.update(it.reference, "status", EntryStatus.WITHDRAWN.name) }
+                    }.addOnSuccessListener { onResult(true, null) }
+                        .addOnFailureListener { e -> onResult(false, e.message) }
                 }
             }
+            .addOnFailureListener { e -> onResult(false, e.message) }
     }
 
     /**
@@ -116,10 +115,11 @@ class EntryRepository {
                         )
                         onResult(true, entry, null)
                     }
-                } catch (_: Exception) {
-                    onResult(true, null, null)
+                } catch (e: Exception) {
+                    onResult(false, null, e.message ?: "Could not read lottery entry.")
                 }
             }
+            .addOnFailureListener { e -> onResult(false, null, e.message) }
     }
 
     /**
@@ -149,6 +149,7 @@ class EntryRepository {
                 }
                 onResult(true, list, null)
             }
+            .addOnFailureListener { e -> onResult(false, emptyList(), e.message) }
     }
 
     /**
@@ -178,6 +179,7 @@ class EntryRepository {
                 }
                 onResult(true, list, null)
             }
+            .addOnFailureListener { e -> onResult(false, emptyList(), e.message) }
     }
 
     fun deleteEntry(entry: LotteryEntry, onResult: (Boolean, String?) -> Unit) {
@@ -202,5 +204,6 @@ class EntryRepository {
         }
         batch.commit()
             .addOnSuccessListener { onResult(true, null) }
+            .addOnFailureListener { e -> onResult(false, e.message) }
     }
 }

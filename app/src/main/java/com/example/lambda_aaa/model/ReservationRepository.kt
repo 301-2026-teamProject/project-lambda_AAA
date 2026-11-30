@@ -10,7 +10,7 @@ import com.google.firebase.firestore.firestore
  * @property db connection to Firestore
  * @property reservationRef Firestore's reservations collection
  */
-class ReservationRepository(db: FirebaseFirestore = Firebase.firestore) {
+class ReservationRepository(private val db: FirebaseFirestore = Firebase.firestore) {
 
     private val reservationRef = db.collection("reservations")
 
@@ -82,14 +82,35 @@ class ReservationRepository(db: FirebaseFirestore = Firebase.firestore) {
     fun cancel(reservationId: String, onResult: (Boolean, String?) -> Unit) =
         updateStatus(reservationId, ReservationStatus.CANCELLED, onResult)
 
+    /** Recheck the saved owner and status: an open Trips screen may be stale. */
+    fun cancelForEntrant(reservationId: String, entrantUid: String, onResult: (Boolean, String?) -> Unit) =
+        updateStatus(reservationId, ReservationStatus.CANCELLED, onResult, entrantUid)
+
     private fun updateStatus(
         reservationId: String,
         status: ReservationStatus,
-        onResult: (Boolean, String?) -> Unit
+        onResult: (Boolean, String?) -> Unit,
+        entrantUid: String? = null
     ) {
-        reservationRef.document(reservationId)
-            .update("status", status.name)
-            .addOnSuccessListener { onResult(true, null) }
+        val reference = reservationRef.document(reservationId)
+        db.runTransaction { transaction ->
+            val snapshot = transaction.get(reference)
+            require(snapshot.exists()) { "This reservation no longer exists." }
+            val reservation = Reservation.fromMap(snapshot.id, snapshot.data.orEmpty())
+            if (entrantUid != null) {
+                require(entrantUid.isNotBlank() && reservation.entrantUid == entrantUid) {
+                    "This reservation belongs to another entrant."
+                }
+            }
+            if (reservation.status != status) {
+                if (status == ReservationStatus.REJECTED) {
+                    require(reservation.canBeRejected()) { "Only an active reservation that has not started can be rejected." }
+                } else {
+                    require(reservation.isActive()) { "Only an active reservation can be cancelled." }
+                }
+                transaction.update(reference, "status", status.name)
+            }
+        }.addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { onResult(false, it.message) }
     }
 

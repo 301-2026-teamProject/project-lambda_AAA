@@ -12,8 +12,6 @@ import android.util.Base64
 import android.widget.Toast
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
-import com.google.firebase.Firebase
-import com.google.firebase.firestore.firestore
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -70,19 +68,5 @@ object QrCodeGenerator {
 
         val msg = if (success) "Downloaded '$filename' to Downloads folder!" else "Failed to download QR code."
         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-    }
-    fun upload(campsiteId: String, bitmap: Bitmap, onResult: (Boolean, String?) -> Unit) {
-        try {
-            val baos = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 90, baos)
-            val base64String = "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.DEFAULT)
-
-            Firebase.firestore.collection("campsites").document(campsiteId)
-                .update("imageUrl", base64String)
-                .addOnSuccessListener { onResult(true, base64String) }
-                .addOnFailureListener { e -> onResult(false, e.message) }
-        } catch (e: Exception) {
-            onResult(false, e.message)
-        }
     }
 }

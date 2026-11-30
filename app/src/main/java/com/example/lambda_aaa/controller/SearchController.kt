@@ -99,7 +99,8 @@ class SearchController(
             val matchSearch = (searchQuery == "" || campsite.name.lowercase().contains(searchQuery.lowercase())) // Checks if the searchbar is empty, or if a campsite has part of its text
             val matchesLocation = (selectedLocation == null || campsite.address == selectedLocation) // Checks if a campsite location matches the searched one
             val matchesGuests = (selectedGuestCount == null || selectedGuestCount <= campsite.maxOccupancy) // Checks if an inputted occupancy count is less than the campsite one
-            val matchesDates = (startDate == null || endDate == null ||  (!campsite.availablePeriod.start.isAfter(startDate)) && (campsite.availablePeriod.end.isBefore(endDate)))
+            val matchesDates = (startDate == null || endDate == null ||
+                (!campsite.availablePeriod.start.isAfter(startDate) && !campsite.availablePeriod.end.isBefore(endDate)))
             matchSearch && matchesLocation && matchesGuests && matchesDates
         }
     }

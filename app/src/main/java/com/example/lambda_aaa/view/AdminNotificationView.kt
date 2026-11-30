@@ -70,8 +70,11 @@ fun AdminNotificationView(
         }
     ) { padding ->
         when {
-            failed -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
-                Text("Failed to load notification logs: $errorMessage")
+            failed -> Column(Modifier.fillMaxSize().padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Text(errorMessage ?: "Could not load notification logs.")
+                androidx.compose.material3.Button(onClick = adminNotificationController::refresh) { Text("Retry") }
             }
             isLoading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                 CircularProgressIndicator()
@@ -99,21 +102,7 @@ private fun NotificationCard(
 ) {
     val isWinner = notification.type == NotificationType.WINNER
 
-    val isMessage = notification.type == NotificationType.OWNER_MESSAGE ||
-            notification.type == NotificationType.ENTRANT_MESSAGE
-
-    var displayMessage = when (notification.type) {
-        NotificationType.WINNER -> "You were selected! Choose an available date before booking."
-        NotificationType.NOT_SELECTED -> "You were not selected."
-        NotificationType.OWNER_MESSAGE, NotificationType.ENTRANT_MESSAGE -> notification.message
-        else -> ""
-    }
-    // if notification belongs to message, also include information on sender and related lottery
-    if (isMessage) {
-        displayMessage = "Message from ${notification.senderName.ifBlank { "unknown" }} (ID: ${notification.senderUid.ifBlank { "unknown sender uid" }}) to ${notification.sendeeName.ifBlank { "unknown" }} (ID: ${notification.sendeeUid.ifBlank { "unknown sendee uid" }})" +
-                (if (notification.lotteryName.isNotBlank()) " · ${notification.lotteryName}" else "") +
-                ": " + displayMessage
-    }
+    val displayMessage = notificationLogMessage(notification)
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -137,6 +126,7 @@ private fun NotificationCard(
                         NotificationType.NOT_SELECTED -> "RESULT"
                         NotificationType.OWNER_MESSAGE -> "Owner to Entrant Message"
                         NotificationType.ENTRANT_MESSAGE -> "Entrant to Owner Message"
+                        NotificationType.OWNER_BROADCAST -> "Owner waitlist announcement"
                         else -> "Notification"
                     },
                     fontWeight = FontWeight.Bold,
@@ -146,7 +136,22 @@ private fun NotificationCard(
                     text = displayMessage,
                     style = MaterialTheme.typography.bodySmall
                 )
+                notification.timestamp?.let { Text(it.toDate().toString(), style = MaterialTheme.typography.labelSmall) }
             }
         }
     }
+}
+/** Keep broadcast content and sender/recipient context visible in the administrator's log. */
+internal fun notificationLogMessage(notification: AppNotification): String {
+    val body = notification.message.ifBlank {
+        when (notification.type) {
+            NotificationType.WINNER -> "You were selected! Choose an available date before booking."
+            NotificationType.NOT_SELECTED -> "You were not selected."
+            else -> "No message text."
+        }
+    }
+    val sender = notification.senderName.ifBlank { notification.senderUid.ifBlank { notification.senderId.ifBlank { "System" } } }
+    val recipient = notification.sendeeName.ifBlank { notification.sendeeUid.ifBlank { notification.recipientId } }
+    val lottery = notification.lotteryName.ifBlank { notification.lotteryId }
+    return "$sender → $recipient" + (if (lottery.isBlank()) "" else " · $lottery") + "\n" + body
 }

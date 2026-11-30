@@ -254,17 +254,9 @@ internal fun CampsiteDetailContent(
                 }
 
                 var showQr by remember { mutableStateOf(false) }
-                val hasQr = !campsite.imageUrl.isNullOrBlank() && campsite.imageUrl!!.startsWith("data:image/")
                 onEdit?.let { edit ->
-                    Button(onClick = {
-                        showQr = true
-                        val existingUrl = campsite.imageUrl
-                        if (existingUrl.isNullOrBlank() || !existingUrl.startsWith("data:image/")) {
-                            val bitmap = QrCodeGenerator.generateBitmap("campsite://details/${campsite.cid}")
-                            QrCodeGenerator.upload(campsite.cid, bitmap) { _, _ -> }
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (hasQr) "View QR Code" else "Generate QR Code")
+                    Button(onClick = { showQr = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("View QR Code")
                     }
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = edit, modifier = Modifier.fillMaxWidth()) {
@@ -272,13 +264,8 @@ internal fun CampsiteDetailContent(
                     }
                 }
                 if (showQr && campsite != null) {
-                    val qrBitmap = remember(campsite.cid, campsite.imageUrl) {
-                        val existingUrl = campsite.imageUrl
-                        if (!existingUrl.isNullOrBlank() && existingUrl.startsWith("data:image/")) {
-                            QrCodeGenerator.base64ToBitmap(existingUrl)
-                        } else {
-                            null
-                        } ?: QrCodeGenerator.generateBitmap("campsite://details/${campsite.cid}")
+                    val qrBitmap = remember(campsite.cid) {
+                        QrCodeGenerator.generateBitmap("campsite://details/${campsite.cid}")
                     }
                     AlertDialog(
                         onDismissRequest = { showQr = false },

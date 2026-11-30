@@ -42,10 +42,13 @@ class CampsiteManagementController(
     private val isNew: Boolean,
     private val repository: CampsiteRepository,
     private val context: Context,
+    private val db: com.google.firebase.firestore.FirebaseFirestore? = null,
 ) {
     var campsite by mutableStateOf<Campsite?>(null)
         private set
     var isLoading by mutableStateOf(true)
+        private set
+    var isSaving by mutableStateOf(false)
         private set
     var errorMessage by mutableStateOf<String?>(null)
         private set
@@ -70,6 +73,7 @@ class CampsiteManagementController(
             ) { exist, campsite, msg ->
                 if (exist && campsite != null) {
                     this.campsite = campsite
+                    geoResult = campsite.address to campsite.mapLocation
                 } else {
                     errorMessage = "Failed to load campsite: $msg"
                 }
@@ -101,8 +105,12 @@ class CampsiteManagementController(
         availableStart: LocalDate?,
         availableEnd: LocalDate?,
         onSave: (Boolean, String) -> Unit,
+        pricePerNight: String = campsite?.pricePerNight?.toString() ?: "0",
+        imageUrl: String? = campsite?.imageUrl,
     ) {
-        val c = campsite ?: return
+        if (isSaving) return
+        val original = campsite ?: return
+        val c = original.copy()
 
         if (name.isBlank() || address.isBlank()) {
             errorMessage = "Name and address are required."
@@ -118,6 +126,18 @@ class CampsiteManagementController(
             return
         }
 
+        val price = pricePerNight.toBigDecimalOrNull()
+        if (price == null || price.signum() < 0 || !price.toDouble().isFinite() || price.stripTrailingZeros().scale() > 2) {
+            errorMessage = "Price must be a non-negative amount with at most two decimal places."
+            return
+        }
+        if (!isNew && c.ownerId != uid) {
+            errorMessage = "You are not the owner of that campsite."
+            onSave(false, errorMessage!!)
+            return
+        }
+        c.pricePerNight = price.toDouble()
+        c.imageUrl = imageUrl
         // Update the model, then hand it to the repository.
         // ratingAverage is deliberately not touched: it is computed from entrant ratings.
         c.name = name.trim()
@@ -131,31 +151,17 @@ class CampsiteManagementController(
         c.availablePeriod = DateRange(availableStart, availableEnd)
 
         errorMessage = null
-        if (isNew) {
-            repository.addCampsite(
-                campsite = c
-            ) { success, msg ->
-                if (success) {
-                    onSave(true, "Campsite registered!")
-                } else {
-                    onSave(false, "Failed to register campsite: $msg")
-                }
-            }
-        } else {
-            if (c.ownerId == uid) {
-                repository.updateCampsite(
-                    campsite = c
-                ) { success, msg ->
-                    if (success) {
-                        onSave(true, "Changes applied!")
-                    } else {
-                        onSave(false, "Failed to apply changes: $msg")
-                    }
-                }
-            } else {
-                onSave(false, "Error: You are not the owner of that campsite.")
-            }
+        isSaving = true
+        val finished: (Boolean, String?) -> Unit = { success, message ->
+            isSaving = false
+            if (success) campsite = c
+            val text = if (success) {
+                if (isNew) "Campsite registered!" else "Changes applied!"
+            } else "Could not save campsite: ${message ?: "Please try again."}"
+            errorMessage = if (success) null else text
+            onSave(success, text)
         }
+        if (isNew) repository.addCampsite(c, finished) else repository.updateCampsite(c, finished)
     }
 
     fun geoSearch(address: String) {
@@ -170,7 +176,7 @@ class CampsiteManagementController(
             withContext(Dispatchers.Main) {
                 isSearching = false
                 if (hit == null) geoSearchErrorMessage = "No matching location found."
-                else geoResult = Pair(hit.getAddressLine(0) ?: address,
+                else geoResult = Pair(address.trim(),
                     GeoPoint(hit.latitude, hit.longitude))
             }
         }
@@ -183,43 +189,51 @@ class CampsiteManagementController(
      */
     fun deleteCampsite(
         campsite: Campsite,
+        onComplete: (Boolean, String?) -> Unit = { _, _ -> },
         onFail: (String) -> Unit = {},
     ) {
-        val lotteryRepo = LotteryRepository()
-        val entryRepo = EntryRepository()
-
-        var lotteryList: List<Lottery> = emptyList()
-        lotteryRepo.getAllLotteries { check, lotteries, result ->
-            if (check) {
-                lotteryList = lotteries
-            } else {
-                onFail(result!!)
-            }
+        val lotteryRepo = db?.let { LotteryRepository(it) } ?: LotteryRepository()
+        val entryRepo = db?.let { EntryRepository(it) } ?: EntryRepository()
+        fun finish(ok: Boolean, message: String?) {
+            lotteryRepo.close()
+            if (!ok) onFail(message ?: "Could not delete campsite.")
+            onComplete(ok, message)
         }
-
-        // If we want to remove a campsite, we also have to remove all the related info
-        for (lottery in lotteryList) { // We get rid of all references to the campsite in the lotteries
-            if (lottery.campsiteIDs.contains(campsite.cid)) { // If any of the lotteries contains the campsite ID...
-                lottery.campsiteIDs = lottery.campsiteIDs.filterNot {it == campsite.cid} // ... then we remove it
-                lotteryRepo.updateLottery(lottery, lottery.id) { check, result -> if (!check) onFail(result!!) } // Updates lottery with removed campsite
-            }
-            if (lottery.campsiteIDs.isEmpty()) { // If lottery is empty we kill it
-                var entries: List<LotteryEntry> = emptyList() // But first we have to remove all lottery entries
-                entryRepo.getEntriesLottery(lottery.id) { check, listEntry, result ->
-                    if (check) {
-                        entries = listEntry // Gets all Lottery Entries that match the currently indexed lottery ID
+        lotteryRepo.getAllLotteries { ok, lotteries, message ->
+            if (!ok) {
+                finish(false, message)
+            } else {
+                val linked = lotteries.filter { campsite.cid in it.campsiteIDs }
+                fun removeNext(index: Int) {
+                    if (index == linked.size) {
+                        repository.deleteCampsite(campsite) { success, error -> finish(success, error) }
+                        return
+                    }
+                    val lottery = linked[index]
+                    val remaining = lottery.campsiteIDs.filterNot { it == campsite.cid }
+                    if (remaining.isNotEmpty()) {
+                        lotteryRepo.unlinkCampsite(lottery.id, campsite.cid) { success, error ->
+                            if (success) removeNext(index + 1) else finish(false, error)
+                        }
                     } else {
-                        onFail(result!!)
+                        entryRepo.getEntriesLottery(lottery.id) { success, entries, error ->
+                            if (!success) finish(false, error) else {
+                                fun deleteEntryAt(entryIndex: Int) {
+                                    if (entryIndex == entries.size) {
+                                        lotteryRepo.deleteLottery(lottery) { deleted, deleteError ->
+                                            if (deleted) removeNext(index + 1) else finish(false, deleteError)
+                                        }
+                                    } else entryRepo.deleteEntry(entries[entryIndex]) { deleted, deleteError ->
+                                        if (deleted) deleteEntryAt(entryIndex + 1) else finish(false, deleteError)
+                                    }
+                                }
+                                deleteEntryAt(0)
+                            }
+                        }
                     }
                 }
-                for (entry in entries) {
-                    entryRepo.deleteEntry(entry) { check, result -> if (!check) onFail(result!!) } // Removes all entries
-                }
-                lotteryRepo.deleteLottery(lottery) { check, result -> if (!check) onFail(result!!) } // Then deletes the lottery
+                removeNext(0)
             }
         }
-        lotteryRepo.close()
-        repository.deleteCampsite(campsite) { check, result -> if (!check) onFail(result!!) }
-
     }
 }

@@ -74,17 +74,25 @@ fun EntrantRatingView (
     var campsiteName by remember { mutableStateOf("") }
     var userReview by remember { mutableStateOf("") }
     var campScore by remember { mutableIntStateOf(1) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var submitError by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var retry by remember { mutableIntStateOf(0) }
+    androidx.activity.compose.BackHandler(enabled = controller.isSaving) { }
 
     DisposableEffect(campsiteDB) {
         onDispose { campsiteDB.close() }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(campsiteId, retry) {
+        loading = true
+        loadError = null
         campsiteDB.getCampsite(campsiteId) {success, campsite, msg ->
-            if (success) {
-                campsiteName = campsite?.name ?: ""
+            loading = false
+            if (success && campsite != null) {
+                campsiteName = campsite.name
             } else {
-                Log.e("Campsite Rating Error", "Unable to find campsite to review: $msg")
+                loadError = msg ?: "This campsite could not be loaded."
             }
         }
 
@@ -151,12 +159,16 @@ fun EntrantRatingView (
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(campsiteName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    if (loading || controller.isSaving) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    loadError?.let { Text(it, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { retry++ }) { Text("Retry") } }
+                    submitError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     StarScore(
                         modifier = Modifier,
-                        onNewScore = {newScore -> campScore = newScore},
+                        onNewScore = {newScore -> if (!controller.isSaving) campScore = newScore},
                         score = campScore)
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -164,6 +176,7 @@ fun EntrantRatingView (
                     OutlinedTextField(
                         modifier = Modifier.fillMaxWidth().height(height = 140.dp),
                         value = userReview,
+                        enabled = !controller.isSaving,
                         onValueChange = { userReview = it },
                         placeholder = {
                             Text(
@@ -179,6 +192,7 @@ fun EntrantRatingView (
 
                         TextButton(
                             onClick = onCancel,
+                            enabled = !controller.isSaving,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.surface, contentColor = Color.Black),
                             shape = RectangleShape,
@@ -190,13 +204,15 @@ fun EntrantRatingView (
                         Spacer(modifier = Modifier.width(20.dp))
 
                         TextButton(
+                            enabled = !loading && loadError == null && !controller.isSaving,
                             onClick = {
+                                submitError = null
                                 val newRating = Rating(name = name, stars = campScore, feedback = userReview)
                                 controller.addRating(newRating, campsiteId) { success, msg ->
                                     if (success) {
                                         onCancel()
                                     } else {
-                                        Log.e("Campsite Rating Error", "Unable to add rating: $msg")
+                                        submitError = msg ?: "Could not save your rating. Please retry."
                                     }
                                 }
                             },

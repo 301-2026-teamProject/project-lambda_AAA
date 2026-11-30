@@ -1,8 +1,7 @@
 package com.example.lambda_aaa.model
 
 /**
- * Works out who a user can message by following the links
- *   campsite.ownerId  <-  lottery.campsiteID  <-  lottery_entries.lotteryId / userId
+ * Resolves messaging contacts from actual reservations and their campsite owners.
  *
  * It only composes the existing repositories; it does not write anything. Pass in the shared
  * CampsiteRepository / LotteryRepository instances so extra snapshot listeners are not created.
@@ -17,7 +16,10 @@ class MessagingRepository(
     private val lotteries: LotteryRepository,
     private val entries: EntryRepository,
     private val users: UserRepository,
+    private val reservationSource: ReservationRepository? = null,
 ) {
+    private val reservations by lazy { reservationSource ?: ReservationRepository() }
+
     fun allowContact(entryStatus: EntryStatus): Boolean = when (entryStatus) {
         EntryStatus.WITHDRAWN -> return false
         EntryStatus.NOT_SELECTED -> return false
@@ -30,102 +32,46 @@ class MessagingRepository(
         users.getNames(setOf(uid)) { onResult(it[uid]) }
     }
 
-    /**
-     * Entrants (one card per entrant per lottery) who joined any lottery on a campsite owned by
-     * ownerId.
-     * Withdrawn entries are excluded.
-     */
-    fun ownerContacts(
-        ownerId: String,
-        onResult: (Boolean, List<MessageContact>, String?) -> Unit
-    ) {
-        campsites.getOwnerCampsites(ownerId) { ok, owned, msg ->
-            if (!ok) {
-                onResult(false, emptyList(), msg)
-                return@getOwnerCampsites
-            }
-            val campsiteById = owned.associateBy { it.cid }  // map from cid to campsite
-            lotteries.getAllLotteries { lotteriesOk, all, lotteriesMsg ->
-                if (!lotteriesOk) {
-                    onResult(false, emptyList(), lotteriesMsg)
-                    return@getAllLotteries
-                }
-                // filter out unrelated lotteries
-                val mine = all.filter { it.campsiteIDs.any { campsiteID -> campsiteID in campsiteById } }
-                fanOut<Lottery, Pair<Lottery, List<LotteryEntry>>>(
-                    mine,
-                    { lottery, done ->
-                        entries.getEntriesLottery(lottery.id) { _, list, _ -> done(lottery to list) }
-                    }
-                ) { results ->
-                    // obtain user and lottery pairs
-                    val pairs = results.flatMap { (lottery, list) ->
-                        // filter out withdrawn entrants
-                        list.filter { allowContact(it.status) && it.userId.isNotBlank() }
-                            .map { lottery to it.userId }
-                    }
-                    users.getNames(pairs.map { it.second }.toSet()) { names ->
-                        val contacts = pairs
-                            .map { (lottery, uid) ->
-                                MessageContact(
-                                    uid = uid,
-                                    name = names[uid] ?: "Unnamed entrant",
-                                    lotteryId = lottery.id,
-                                    lotteryName = lottery.name,
-                                    campsiteName = lottery.campsiteIDs
-                                        .mapNotNull { campsiteById[it]?.name }
-                                        .joinToString(", "),
-                                    // maps the lottery's campsites to the ones in campsiteById's name and joins them
-                                )
-                            }
-                            .distinctBy { it.uid to it.lotteryId }
-                            .sortedBy { it.name.lowercase() }
-                        onResult(true, contacts, null)
-                    }
-                }
-            }
+    /** Contacts are derived from actual bookings, including past stays. */
+    fun ownerContacts(ownerId: String, onResult: (Boolean, List<MessageContact>, String?) -> Unit) {
+        reservations.getOwnerReservations(ownerId) { ok, grouped, error ->
+            if (!ok || grouped == null) onResult(false, emptyList(), error)
+            else bookingContacts(grouped.active + grouped.past, true, onResult)
         }
     }
 
-    /**
-     * Owners (one card per lottery) of every lottery the entrant has joined.
-     * Withdrawn entries are excluded.
-     */
-    fun entrantContacts(
-        entrantId: String,
+    /** Uses the booked campsite's owner, including collaborative lotteries. */
+    fun entrantContacts(entrantId: String, onResult: (Boolean, List<MessageContact>, String?) -> Unit) {
+        reservations.getEntrantReservations(entrantId) { ok, grouped, error ->
+            if (!ok || grouped == null) onResult(false, emptyList(), error)
+            else bookingContacts(grouped.active + grouped.past, false, onResult)
+        }
+    }
+
+    private fun bookingContacts(
+        bookings: List<Reservation>, ownerView: Boolean,
         onResult: (Boolean, List<MessageContact>, String?) -> Unit
     ) {
-        entries.getEntriesEntrant(entrantId) { _, list, _ ->
-            val lotteryIds = list
-                .filter { allowContact(it.status) && it.lotteryId.isNotBlank() }
-                .map { it.lotteryId }
-                .distinct()
-            fanOut<String, Lottery?>(
-                lotteryIds,
-                { id, done -> lotteries.getLottery(id) { _, lottery, _ -> done(lottery) } }
-            ) { found ->
-                val joined = found.filterNotNull()
-                fanOut<String, Campsite?>(
-                    joined.flatMap { it.campsiteIDs }.distinct(), //flatMap prevents list of list of campsite ids
-                    { cid, done -> campsites.getCampsite(cid) { _, campsite, _ -> done(campsite) } }
-                ) { loaded ->
-                    val campsiteById = loaded.filterNotNull().associateBy { it.cid }
-                    val ownerIds = campsiteById.values.map { it.ownerId }.filter { it.isNotBlank() }.toSet()
-                    users.getNames(ownerIds) { names ->
-                        val contacts = joined.mapNotNull { lottery ->
-                            val campsite = campsiteById[lottery.campsiteIDs[0]] ?: return@mapNotNull null
-                            // TEMPORARY FIX SINCE campsiteIDs IS AN ARRAY NOW
-                            if (campsite.ownerId.isBlank()) return@mapNotNull null
-                            MessageContact(
-                                uid = campsite.ownerId,
-                                name = names[campsite.ownerId] ?: "Campsite owner",
-                                lotteryId = lottery.id,
-                                lotteryName = lottery.name,
-                                campsiteName = campsite.name,
-                            )
-                        }.sortedBy { it.name.lowercase() }
-                        onResult(true, contacts, null)
-                    }
+        if (bookings.isEmpty()) { onResult(true, emptyList(), null); return }
+        fanOut<String, Pair<Campsite?, String?>>(
+            bookings.map { it.campsiteId }.distinct(),
+            { id, done -> campsites.getCampsite(id) { ok, site, error ->
+                done(site to if (ok) null else (error ?: "Could not load campsite."))
+            } }
+        ) { loaded ->
+            val error = loaded.firstOrNull { it.second != null }?.second
+            if (error != null) onResult(false, emptyList(), error) else {
+                val byId = loaded.mapNotNull { it.first }.associateBy { it.cid }
+                users.getNames(bookings.map { if (ownerView) it.entrantUid else it.ownerId }.toSet()) { names ->
+                    val contacts = bookings.map { reservation ->
+                        val uid = if (ownerView) reservation.entrantUid else reservation.ownerId
+                        MessageContact(uid = uid, name = names[uid] ?: "Campsite user",
+                            lotteryId = reservation.lotteryId, lotteryName = "Reservation",
+                            campsiteName = byId[reservation.campsiteId]?.name ?: "Campsite unavailable")
+                    }.groupBy { it.uid to it.lotteryId }.values.map { group ->
+                        group.first().copy(campsiteName = group.map { it.campsiteName }.distinct().joinToString(", "))
+                    }.sortedBy { it.name.lowercase() }
+                    onResult(true, contacts, null)
                 }
             }
         }

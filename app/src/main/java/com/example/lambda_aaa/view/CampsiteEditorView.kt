@@ -62,12 +62,13 @@ fun CampsiteEditorView(
         isNew = isNew,
         campsite = controller.campsite,
         isLoading = controller.isLoading,
+        isSaving = controller.isSaving,
         isSearching = controller.isSearching,
         errorMessage = controller.errorMessage,
         geoSearchErrorMessage = controller.geoSearchErrorMessage,
         geoResult = controller.geoResult,
         geoSearch = { address -> controller.geoSearch(address) },
-        save = { name, address, mapLocation, desc, rule, cancel, tags, maxOcc, availableStart, availableEnd, onSave ->
+        save = { name, address, mapLocation, desc, rule, cancel, tags, maxOcc, availableStart, availableEnd, price, image, onSave ->
             controller.save(
                 name = name,
                 address = address,
@@ -79,7 +80,9 @@ fun CampsiteEditorView(
                 maxOccupancy = maxOcc,
                 availableStart = availableStart,
                 availableEnd = availableEnd,
-                onSave = onSave
+                onSave = onSave,
+                pricePerNight = price,
+                imageUrl = image
             )
         },
         onSave = onDone,
@@ -98,9 +101,10 @@ fun CampsiteEditorContent(
     geoSearchErrorMessage: String?,
     geoResult: Pair<String, GeoPoint?>,
     geoSearch: (String) -> Unit,
-    save: (String, String, GeoPoint?, String, String, String, List<String>, String, LocalDate?, LocalDate?, (Boolean, String) -> Unit) -> Unit,
+    save: (String, String, GeoPoint?, String, String, String, List<String>, String, LocalDate?, LocalDate?, String, String?, (Boolean, String) -> Unit) -> Unit,
     onSave: (Boolean, String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isSaving: Boolean = false
 ) {
     Scaffold(
         topBar = {
@@ -128,6 +132,9 @@ fun CampsiteEditorContent(
             else -> {
                 var name by rememberSaveable(campsite) { mutableStateOf(campsite.name) }
                 var address by rememberSaveable(campsite) { mutableStateOf(campsite.address) }
+                var price by rememberSaveable(campsite) { mutableStateOf(campsite.pricePerNight.toString()) }
+                var image by remember(campsite) { mutableStateOf(campsite.imageUrl) }
+                val locationMatches = geoResult.first.trim() == address.trim()
                 var description by rememberSaveable(campsite) { mutableStateOf(campsite.description) }
                 var rules by rememberSaveable(campsite) { mutableStateOf(campsite.rulesAndPolicy) }
                 var cancellation by rememberSaveable(campsite) { mutableStateOf(campsite.cancellationPolicy) }
@@ -171,7 +178,7 @@ fun CampsiteEditorContent(
                             strokeWidth = 2.dp,
                             color = SubText
                         )
-                        geoResult.second == null -> Text(geoSearchErrorMessage ?: "No result yet. Click Search", color = MaterialTheme.colorScheme.error)
+                        !locationMatches || geoResult.second == null -> Text(geoSearchErrorMessage ?: "No result yet. Click Search", color = MaterialTheme.colorScheme.error)
                         else -> {
                             val geoPoint = geoResult.second
                             geoPoint?.let {
@@ -190,6 +197,13 @@ fun CampsiteEditorContent(
                         label = { Text("Description") }, minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    OutlinedTextField(
+                        value = price, onValueChange = { price = it },
+                        label = { Text("Price per night ($)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    )
+                    ImageEditor(image, { image = it }, enabled = !isSaving)
                     TagSelector(selected = tags, onChange = { tags = it })
                     OutlinedTextField(
                         value = maxOccupancy,
@@ -226,11 +240,12 @@ fun CampsiteEditorContent(
 
                     Button(
                         onClick = {
-                            save(name, address, geoResult.second, description, rules, cancellation, tags,
-                                maxOccupancy, availableStart, availableEnd, onSave)
+                            save(name, address, if (locationMatches) geoResult.second else null, description, rules, cancellation, tags,
+                                maxOccupancy, availableStart, availableEnd, price, image, onSave)
                         },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Save") }
+                        enabled = !isSaving && !isSearching && locationMatches && geoResult.second != null,
+                    ) { Text(if (isSaving) "Saving…" else "Save") }
                 }
             }
         }

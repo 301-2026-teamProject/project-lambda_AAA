@@ -39,6 +39,7 @@ data class CampsiteReservationsUiState(
     val error: String? = null,
     val rejectingIds: Set<String> = emptySet(),  // reservations currently being rejected
     val actionError: String? = null,
+    val actionMessage: String? = null,
     val displayedMonth: YearMonth = YearMonth.now()
 ) {
     // The cards for whichever view is selected
@@ -58,7 +59,11 @@ data class CampsiteReservationsUiState(
     val bookedDates: Set<LocalDate>
         get() {
             val groups = grouped ?: return emptySet()
-            return (groups.active + groups.past).flatMap { it.period.days() }.toSet()
+            // A departing guest does not occupy the campsite on their checkout date.
+            return (groups.active + groups.past).flatMap { reservation ->
+                generateSequence(reservation.period.start) { it.plusDays(1) }
+                    .takeWhile { it.isBefore(reservation.period.end) }.toList()
+            }.toSet()
         }
 }
 
@@ -106,10 +111,15 @@ class OwnerCampsiteReservationsViewModel(
 
     fun reject(reservation: Reservation) {
         if (reservation.id in uiState.rejectingIds) return  // ignore double taps
+        if (!reservation.canBeRejected()) {
+            uiState = uiState.copy(actionError = "Only upcoming active reservations can be rejected.", actionMessage = null)
+            return
+        }
 
         uiState = uiState.copy(
             rejectingIds = uiState.rejectingIds + reservation.id,
-            actionError = null
+            actionError = null,
+            actionMessage = null
         )
 
         reservationRepo.reject(reservation.id) { ok, message ->
@@ -119,7 +129,8 @@ class OwnerCampsiteReservationsViewModel(
                 reservation.status = ReservationStatus.REJECTED
                 uiState.copy(
                     grouped = uiState.grouped?.let { OwnerReservations.from(it.all) },
-                    rejectingIds = stillRejecting
+                    rejectingIds = stillRejecting,
+                    actionMessage = "Reservation rejected. It is now in Cancelled."
                 )
             } else {
                 uiState.copy(

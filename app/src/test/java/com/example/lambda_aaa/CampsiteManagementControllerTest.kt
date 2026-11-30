@@ -1,5 +1,7 @@
 package com.example.lambda_aaa
 
+import android.content.Context
+import java.time.LocalDate
 import com.example.lambda_aaa.controller.CampsiteManagementController
 import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.CampsiteRepository
@@ -49,11 +51,11 @@ class CampsiteManagementControllerTest {
         }
     }
 
-    private fun newController() = CampsiteManagementController("c1", "owner1", true, repo)
+    private fun newController() = CampsiteManagementController("c1", "owner1", true, repo, mockk<Context>())
 
     private fun existingController(existing: Campsite = Campsite(cid = "c1", ownerId = "owner1", name = "Old")): CampsiteManagementController {
         stubGetCampsite("c1", true, existing)
-        return CampsiteManagementController("c1", "owner1", false, repo)
+        return CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
     }
 
     private class SaveResult {
@@ -72,7 +74,9 @@ class CampsiteManagementControllerTest {
         cancellation: String = "48h notice",
         tags: List<String> = listOf("Pet-friendly"),
         maxOccupancy: String = "8",
-    ) = save(name, address, description, rules, cancellation, tags, maxOccupancy, result.callback)
+    ) = save(name = name, address = address, mapLocation = null, description = description,
+        rulesAndPolicy = rules, cancellationPolicy = cancellation, tags = tags, maxOccupancy = maxOccupancy,
+        availableStart = LocalDate.of(2030, 6, 1), availableEnd = LocalDate.of(2030, 9, 1), onSave = result.callback)
 
     // ---------- init: new campsite (US 02.01.01) ----------
 
@@ -108,7 +112,7 @@ class CampsiteManagementControllerTest {
     @Test
     fun existingCampsite_loadFailure_setsErrorAndNoCampsite() {
         stubGetCampsite("c1", false, null, "offline")
-        val c = CampsiteManagementController("c1", "owner1", false, repo)
+        val c = CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
 
         assertFalse(c.isLoading)
         assertNull(c.campsite)
@@ -118,7 +122,7 @@ class CampsiteManagementControllerTest {
     @Test
     fun existingCampsite_missingDocument_setsError() {
         stubGetCampsite("c1", true, null)
-        val c = CampsiteManagementController("c1", "owner1", false, repo)
+        val c = CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
 
         assertFalse(c.isLoading)
         assertNull(c.campsite)
@@ -130,7 +134,7 @@ class CampsiteManagementControllerTest {
         val cb = slot<(Boolean, Campsite?, String?) -> Unit>()
         every { repo.getCampsite(eq("c1"), capture(cb)) } returns Unit
 
-        val c = CampsiteManagementController("c1", "owner1", false, repo)
+        val c = CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
         assertTrue(c.isLoading)
 
         cb.captured.invoke(true, Campsite(cid = "c1"), null)
@@ -258,7 +262,7 @@ class CampsiteManagementControllerTest {
         val existing = Campsite(cid = "c1", ownerId = "owner1", ratingAverage = 4.5, ratingCount = 12)
         stubGetCampsite("c1", true, existing)
         stubUpdate(true)
-        val c = CampsiteManagementController("c1", "owner1", false, repo)
+        val c = CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
 
         c.saveWith(SaveResult())
 
@@ -275,7 +279,7 @@ class CampsiteManagementControllerTest {
         c.saveWith(r)
 
         assertEquals(false, r.success)
-        assertEquals("Failed to register campsite: boom", r.message)
+        assertEquals("Could not save campsite: boom", r.message)
     }
 
     // ---------- update (US 02.01.03) ----------
@@ -304,13 +308,14 @@ class CampsiteManagementControllerTest {
         c.saveWith(r)
 
         assertEquals(false, r.success)
-        assertEquals("Failed to apply changes: denied", r.message)
+        assertEquals("Could not save campsite: denied", r.message)
+        assertEquals("Old", c.campsite?.name) // A failed write must keep the last saved model.
     }
 
     @Test
     fun save_beforeCampsiteLoaded_doesNothing() {
         stubGetCampsite("c1", false, null, "offline")
-        val c = CampsiteManagementController("c1", "owner1", false, repo)
+        val c = CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
         val r = SaveResult()
 
         c.saveWith(r)
@@ -324,7 +329,7 @@ class CampsiteManagementControllerTest {
     fun save_existing_byDifferentOwner_isRejected() {
         stubGetCampsite("c1", true, Campsite(cid = "c1", ownerId = "someoneElse"))
         stubUpdate(true)
-        val c = CampsiteManagementController("c1", "owner1", false, repo)
+        val c = CampsiteManagementController("c1", "owner1", false, repo, mockk<Context>())
         val r = SaveResult()
 
         c.saveWith(r)

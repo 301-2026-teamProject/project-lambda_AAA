@@ -60,7 +60,7 @@ fun CreateLotteryScreen(
     createViewModel: CreateLotteryViewModel = viewModel()
 ) {
     var form by remember { mutableStateOf(LotteryForm()) }
-    val lottery = form.toLotteryOrNull()
+    val lottery = form.toLotteryOrNull(ownerId)
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(ownerId) { createViewModel.loadOwners(ownerId) }
@@ -71,10 +71,6 @@ fun CreateLotteryScreen(
     // Own campsites + campsites of every selected collaborator
     val availableCampsites = campsites + form.collaboratorIds.flatMap {
         createViewModel.collaboratorCampsites[it].orEmpty()
-    }
-
-    errorMessage?.let {
-        Text(it, color = MaterialTheme.colorScheme.error)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -106,6 +102,7 @@ fun CreateLotteryScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             MultiSelectDropdown(
                 label = "Collaborators",
                 options = otherOwners,
@@ -179,6 +176,7 @@ fun CreateLotteryScreen(
                 }
             }
 
+            Text("Choose at least one campsite, ordered dates, and a positive winner count. Leave capacity blank for no limit.", style = MaterialTheme.typography.bodySmall)
             CapacityCheck(form.numWinners, form.waitlistCapacity)
             Button(
                 enabled = lottery != null && !isSaving,
@@ -221,14 +219,20 @@ fun EditLotteryScreen(
     onClose: () -> Unit,
     viewModel: LotteryViewModel = viewModel()
 ) {
-    var form by remember { mutableStateOf(LotteryForm(campsiteIDs = lottery.campsiteIDs, name = lottery.name, regStart =  lottery.registrationPeriod!!.start, regEnd =  lottery.registrationPeriod!!.end, bookStart =  lottery.bookingPeriod!!.start, bookEnd =  lottery.bookingPeriod!!.end, winnersText =  lottery.numWinners.toString(), capacityText =  lottery.waitlistCapacity.toString())) }
+    var form by remember(lottery.id) { mutableStateOf(LotteryForm(
+        collaboratorIds = lottery.ownerIds.toSet(),
+        campsiteIDs = lottery.campsiteIDs,
+        name = lottery.name,
+        regStart = lottery.registrationPeriod?.start,
+        regEnd = lottery.registrationPeriod?.end,
+        bookStart = lottery.bookingPeriod?.start,
+        bookEnd = lottery.bookingPeriod?.end,
+        winnersText = lottery.numWinners.toString(),
+        capacityText = lottery.waitlistCapacity.takeIf { it > 0 }?.toString().orEmpty()
+    )) }
     val updatedLottery = form.toLotteryOrNull() // Basically the format of a lottery
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    errorMessage?.let {
-        Text(it, color = MaterialTheme.colorScheme.error)
-    }
 
     Column(Modifier.fillMaxSize()) {
         // Top bar
@@ -259,6 +263,7 @@ fun EditLotteryScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             OutlinedTextField(
                 value = form.name,
                 onValueChange = { form = form.copy(name = it) },
@@ -294,9 +299,10 @@ fun EditLotteryScreen(
                 }
             }
 
+            Text("Choose at least one campsite, ordered dates, and a positive winner count. Leave capacity blank for no limit.", style = MaterialTheme.typography.bodySmall)
             CapacityCheck(form.numWinners, form.waitlistCapacity)
             Button(
-                enabled = !isSaving,
+                enabled = updatedLottery != null && !isSaving,
                 onClick = {
                     updatedLottery?.let {
                         isSaving = true

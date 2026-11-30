@@ -53,6 +53,21 @@ fun OwnerCampsiteReservationsView(
 
     LaunchedEffect(ownerId, campsiteId) { viewModel.load(ownerId, campsiteId) }
 
+    toReject?.let { item ->
+        AlertDialog(
+            onDismissRequest = { toReject = null },
+            title = { Text("Reject reservation?") },
+            text = { Text("Reject ${item.entrantName}'s reservation for ${item.reservation.period.start} to ${item.reservation.period.end}?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    toReject = null
+                    viewModel.reject(item.reservation)
+                }) { Text("Reject") }
+            },
+            dismissButton = { TextButton(onClick = { toReject = null }) { Text("Keep reservation") } }
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -79,6 +94,10 @@ fun OwnerCampsiteReservationsView(
             Text(it, color = MaterialTheme.colorScheme.error)
             Spacer(Modifier.height(8.dp))
         }
+        state.actionMessage?.let {
+            Text(it, color = ForestGreen)
+            Spacer(Modifier.height(8.dp))
+        }
 
         when {
             state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -86,6 +105,7 @@ fun OwnerCampsiteReservationsView(
             }
             state.error != null -> {
                 Text(state.error, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { viewModel.load(ownerId, campsiteId) }) { Text("Retry") }
             }
             state.selectedView == ReservationView.BOOKED -> BookedDatesCalendar(
                 month = state.displayedMonth,
@@ -111,24 +131,6 @@ fun OwnerCampsiteReservationsView(
                 }
             }
         }
-    toReject?.let { item ->
-        AlertDialog(
-            onDismissRequest = { toReject = null },
-            title = { Text("Reject reservation?") },
-            text = {
-                Text("${item.entrantName}'s reservation will be rejected. This can't be undone.")
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.reject(item.reservation)
-                    toReject = null
-                }) { Text("Reject", color = RejectRed) }
-            },
-            dismissButton = {
-                TextButton(onClick = { toReject = null }) { Text("Cancel") }
-            }
-        )
-    }
     }
 
 private val SelectorBackground = Color(0xFFE1ECE2)  // darker, greener version of 0xFFF8FAF7

@@ -36,6 +36,7 @@ fun CampsiteReservationApp(
     isAdmin: Boolean,
     roles: List<Role>,
     onSwitchRole: (Role) -> Unit,
+    onWinnerClick: (String) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val repo = remember { CampsiteRepository() }
@@ -51,6 +52,7 @@ fun CampsiteReservationApp(
     DisposableEffect(lotteryRepo) { onDispose { lotteryRepo.close() } }
     val entryRepo = remember { EntryRepository() }
     val userRepo = remember { UserRepository() }
+    DisposableEffect(userRepo) { onDispose { userRepo.close() } }
     val messagingRepo = remember {
         MessagingRepository(
             campsites = repo,
@@ -64,7 +66,7 @@ fun CampsiteReservationApp(
 
     fun goHome(success: Boolean, msg: String) {
         editMessage = success to msg
-        navController.popBackStack("ownerHome", inclusive = false)
+        if (success) navController.popBackStack("ownerHome", inclusive = false)
     }
 
     val context = LocalContext.current
@@ -80,6 +82,7 @@ fun CampsiteReservationApp(
                 editMessage = editMessage,
                 onEditMessageShown = { editMessage = null },
                 messagingController = messagingController,
+                onInbox = { navController.navigate("ownerInbox") },
                 onSentNotifications = { navController.navigate("sentNotifications") },
                 onClickMessage = { navController.navigate("ownerMessages") },
                 isAdmin = isAdmin,
@@ -134,7 +137,7 @@ fun CampsiteReservationApp(
             arguments = listOf(navArgument("cid") { type = NavType.StringType })
         ) {
             EditLotteryScreen(
-                lottery = selectedLottery!!,
+                lottery = selectedLottery ?: return@composable,
                 onClose = {
                     navController.popBackStack()
                     //selectedLottery = null
@@ -144,6 +147,9 @@ fun CampsiteReservationApp(
         composable("ownerMessages") {
             val controller = remember { MessagingController(uid, Role.OWNER, messagingRepo) }
             MessagingView(controller, onBack = { navController.popBackStack() })
+        }
+        composable("ownerInbox") {
+            NotificationView(userId = uid, onBack = { navController.popBackStack() }, onWinnerClick = onWinnerClick)
         }
         composable("sentNotifications") {
             NotificationView(userId = uid, showSent = true, onBack = { navController.popBackStack() })

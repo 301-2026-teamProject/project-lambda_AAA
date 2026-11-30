@@ -173,6 +173,7 @@ fun ReservationConfirmation(
     Text("Guests: ${reservation.guestCount?.toString()?: "Not recorded"}")
     PolicyAcceptanceText(reservation.rulesAcceptedAt, awaitingConfirmation)
     Text("Reservation ID: ${reservation.id}")
+    ReservationReceiptButton(reservation, campsiteName, enabled = !awaitingConfirmation)
     actions(reservation)
     Button(onClick = onTrips) { Text("View my trips") }
 }

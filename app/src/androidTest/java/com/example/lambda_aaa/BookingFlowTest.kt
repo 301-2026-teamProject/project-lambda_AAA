@@ -47,6 +47,9 @@ class BookingFlowTest {
             Campsite(cid = "$name-$id", name = name, ownerId = "owner-$name", maxOccupancy = 4,
                 availablePeriod = stay(1, 15), rulesAndPolicy = "Quiet after 10 PM", cancellationPolicy = "Contact owner")
         }
+        campsites.forEach {
+            db.collection("users").document(it.ownerId).set(mapOf("name" to it.ownerId, "isOwner" to true)).await()
+        }
         val lottery = Lottery(campsites.map { it.cid }, "Weekend lottery", bookingPeriod = stay(2, 12),
             registrationPeriod = stay(-10, -1), numWinners = 3, id = id)
         db.collection("lotteries").document(id).set(lottery.toMap()).await()
@@ -88,10 +91,16 @@ class BookingFlowTest {
             lakeRef.update("availablePeriod", mapOf("start" to stay(1, 15).start.toString(),
                 "end" to stay(1, 15).end.toString())).await()
             assertTrue(save(false).first)
+            assertFalse(save(false).first) // creating again must not overwrite the existing lottery
             lottery.bookingPeriod = stay(2, 16)
             assertFalse(save(true).first)
             assertEquals(stay(2, 12).end.toString(),
                 db.collection("lotteries").document(lottery.id).get().await().getString("bookingPeriodEnd"))
+            lottery.bookingPeriod = stay(2, 12)
+            db.collection("lotteries").document(lottery.id).update("drawCompletedAt", FieldValue.serverTimestamp()).await()
+            val completedEdit = save(true)
+            assertFalse(completedEdit.first)
+            assertTrue(completedEdit.second.orEmpty().contains("completed"))
         } finally { repository.close() }
     } }
 

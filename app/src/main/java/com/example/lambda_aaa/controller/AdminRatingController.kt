@@ -11,28 +11,20 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/**
- * Loads the list of people the current user can message and sends messages to them.
- *
- * A message is stored as an AppNotification (type OWNER_MESSAGE or ENTRANT_MESSAGE), so it shows up
- * in the recipient's notification inbox. The view never touches a repository.
- *
- * @property cid campsite id of the clicked card
- * @property repository resolves contacts from lotteries, entries, campsites and users
- * @property ratings ratings related to the campsite of given cid
- * @property isLoading true while contacts are loading
- * @property errorMessage error text if loading failed; null otherwise
- */
+/** Loads campsite reviews and prevents overlapping add/remove requests while a write is pending. */
 class AdminRatingController(
     private val cid: String,
     private val repository: CampsiteRepository,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default
+    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate
 ) {
     var ratings by mutableStateOf<List<Rating>>(emptyList())
         private set
     var isLoading by mutableStateOf(true)
         private set
     var errorMessage by mutableStateOf<String?>(null)
+        private set
+
+    var isSaving by mutableStateOf(false)
         private set
 
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -60,8 +52,11 @@ class AdminRatingController(
         rid: String,
         onResult: (Boolean, String?) -> Unit,
     ) {
-        scope.launch(Dispatchers.Main) {
+        if (isSaving) { onResult(false, "A rating change is already being saved."); return }
+        isSaving = true
+        scope.launch {
             repository.removeCampsiteRatings(cid = cid, rid = rid) { success, msg ->
+                isSaving = false
                 if (success) {
                     refresh()
                 }
@@ -82,8 +77,11 @@ class AdminRatingController(
         cid: String,
         onResult: (Boolean, String?) -> Unit,
     ) {
-        scope.launch(Dispatchers.Main) {
+        if (isSaving) { onResult(false, "A rating change is already being saved."); return }
+        isSaving = true
+        scope.launch {
             repository.addCampsiteRating(rating = newRating, campsiteId = cid) { success, msg ->
+                isSaving = false
                 if (success) {
                     refresh()
                 }

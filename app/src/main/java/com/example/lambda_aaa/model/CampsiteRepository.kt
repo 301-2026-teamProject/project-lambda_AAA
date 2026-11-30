@@ -14,9 +14,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.tasks.await
 
-class CampsiteRepository {
+class CampsiteRepository(private val campsiteDb: com.google.firebase.firestore.FirebaseFirestore = Firebase.firestore) {
     private val _campsites = mutableStateListOf<Campsite>()
-    private val campsiteDb = Firebase.firestore
     private val campsitesRef = campsiteDb.collection("campsites")
 
     var isLoading by mutableStateOf(true)
@@ -70,9 +69,24 @@ class CampsiteRepository {
     }
 
     fun deleteCampsite(campsite: Campsite, onResult: (Boolean, String?) -> Unit) {
-        campsitesRef.document(campsite.cid).delete()
+        val document = campsitesRef.document(campsite.cid)
+        // Recheck each reservation inside its transaction: a simultaneous cancellation must stay cancelled.
+        campsiteDb.collection("reservations").whereEqualTo("campsiteID", campsite.cid).get()
+            .onSuccessTask { reservations ->
+                com.google.android.gms.tasks.Tasks.whenAll(reservations.documents.map { reservation ->
+                    campsiteDb.runTransaction { transaction ->
+                        val latest = transaction.get(reservation.reference)
+                        if (latest.getString("status") == "ACTIVE") {
+                            transaction.update(reservation.reference, "status", "REJECTED")
+                        }
+                    }
+                })
+            }.onSuccessTask { document.collection("ratings").get() }
+            .onSuccessTask { snapshot ->
+                com.google.android.gms.tasks.Tasks.whenAll(snapshot.documents.map { it.reference.delete() })
+            }.onSuccessTask { document.delete() }
             .addOnSuccessListener { onResult(true, null) }
-            .addOnFailureListener { e -> onResult(false, e.message)  }
+            .addOnFailureListener { e -> onResult(false, e.message) }
     }
 
     fun updateCampsite(campsite: Campsite, onResult: (Boolean, String?) -> Unit) {
@@ -85,7 +99,7 @@ class CampsiteRepository {
                 }
                 campsite.lastUpdatedDate = null
                 val fields = try {
-                    CampsiteFirestoreMapper.encode(campsite) + mapOf(
+                    (CampsiteFirestoreMapper.encode(campsite) - setOf("ratingAverage", "ratingCount")) + mapOf(
                         "creationDate" to snapshot.getTimestamp("creationDate"),
                         "lastUpdatedDate" to FieldValue.serverTimestamp(),
                     )
@@ -93,7 +107,7 @@ class CampsiteRepository {
                     onResult(false, e.message)
                     return@addOnSuccessListener
                 }
-                docRef.set(fields)
+                docRef.update(fields)
                     .addOnSuccessListener { onResult(true, null) }
                     .addOnFailureListener { e -> onResult(false, e.message) }
             }
@@ -170,97 +184,52 @@ class CampsiteRepository {
         }
     }
 
-    /**
-     * Adds a rating of a campsite to the Firestore subcollection
-     *
-     * @param rating the rating that was given to the campsite
-     * @param campsiteId the unique ID identifying the campsite that was reviewed
-     * @param onResult the lambda handling the result of the database interaction
-     */
-//    fun addCampsiteRating(
-//        rating: Rating,
-//        campsiteId: String,
-//        onResult: (Boolean, String?) -> Unit
-//    ) {
-//        campsitesRef.document(campsiteId)
-//            .collection("ratings")
-//            .add(rating)
-//            .addOnSuccessListener { onResult(true, null) }
-//            .addOnFailureListener { e -> onResult(false, e.message ) }
-//    }
-
+    /** Read the parent aggregate inside the transaction so concurrent reviews cannot lose updates. */
     suspend fun addCampsiteRating(
         rating: Rating,
         campsiteId: String,
-        onResult: (Boolean, String?) -> Unit
+        onResult: (Boolean, String?) -> Unit,
     ) {
-        try {
-            val db = Firebase.firestore
-            val newRatingDoc = campsitesRef.document(campsiteId).collection("ratings").document()
-
-            val ratings = campsitesRef.document(campsiteId)
-                .collection("ratings")
-                .get()
-                .await()
-                .toObjects<Rating>()
-            val ratingSum = ratings.sumOf { it.stars } + rating.stars
-            val ratingCount = ratings.size + 1
-
-            db.runTransaction { transaction ->
-                transaction.set(newRatingDoc, rating)
-                transaction.update(
-                    campsitesRef.document(campsiteId),
-                    mapOf(
-                        "ratingAverage" to ratingSum.toDouble()/ratingCount,
-                        "ratingCount" to ratingCount
-                    )
-                )
+        val result = runCatching {
+            require(rating.stars in 1..5) { "Choose a rating from 1 to 5." }
+            val campsite = campsitesRef.document(campsiteId)
+            val ratingRef = campsite.collection("ratings").document()
+            campsiteDb.runTransaction { transaction ->
+                val parent = transaction.get(campsite)
+                check(parent.exists()) { "This campsite no longer exists." }
+                val summary = RatingSummary.from(parent.getDouble("ratingAverage"), parent.getLong("ratingCount"))
+                    .add(rating.stars)
+                transaction.set(ratingRef, mapOf("name" to rating.name, "stars" to rating.stars,
+                    "feedback" to rating.feedback, "creationDate" to FieldValue.serverTimestamp()))
+                transaction.update(campsite, summary.fields())
             }.await()
-
-            onResult(true, null)
-        } catch(e: Exception) {
-            onResult(false, e.message)
         }
+        onResult(result.isSuccess, result.exceptionOrNull()?.message)
     }
 
+    /** Missing ratings are already removed; deleting the last review resets the average to zero. */
     suspend fun removeCampsiteRatings(
         cid: String,
         rid: String,
         onResult: (Boolean, String?) -> Unit,
     ) {
-        try {
-            val db = Firebase.firestore
-            val docRef = campsitesRef.document(cid).collection("ratings").document(rid)
-
-            val ratings = campsitesRef.document(cid)
-                .collection("ratings")
-                .get()
-                .await()
-                .toObjects<Rating>()
-            var ratingSum = ratings.sumOf { it.stars }
-            val ratingCount = ratings.size - 1
-
-            db.runTransaction { transaction ->
-                val snapshot = transaction.get(docRef)
-
-                if (snapshot.exists()) {
-                    ratingSum -= (snapshot.getLong("stars") ?: 0L).toInt()
-                    transaction.delete(docRef)
+        val result = runCatching {
+            val campsite = campsitesRef.document(cid)
+            val ratingRef = campsite.collection("ratings").document(rid)
+            campsiteDb.runTransaction { transaction ->
+                val rating = transaction.get(ratingRef)
+                val parent = transaction.get(campsite)
+                if (rating.exists()) {
+                    if (parent.exists()) {
+                        val summary = RatingSummary.from(parent.getDouble("ratingAverage"), parent.getLong("ratingCount"))
+                            .remove((rating.getLong("stars") ?: 0L).toInt())
+                        transaction.update(campsite, summary.fields())
+                    }
+                    transaction.delete(ratingRef)
                 }
-
-                transaction.update(
-                    campsitesRef.document(cid),
-                    mapOf(
-                        "ratingAverage" to ratingSum.toDouble()/ratingCount,
-                        "ratingCount" to ratingCount
-                    )
-                )
             }.await()
-
-            onResult(true, null)
-        } catch(e: Exception) {
-            onResult(false, e.message)
         }
+        onResult(result.isSuccess, result.exceptionOrNull()?.message)
     }
 
     fun getCampsiteRatings(
@@ -296,18 +265,15 @@ class CampsiteRepository {
         inputID: String,
         onSave: (Boolean, String) -> Unit = {_,_ ->}
     ) {
-        _campsites.forEach { campsite ->
-            if (campsite.imageUrl == inputID) {
-                campsite.imageUrl = null
-                updateCampsite(campsite) { success, msg ->
-                    if (success) {
-                        onSave(true, "Changes applied!")
-                    } else {
-                        onSave(false, "Failed to apply changes: $msg")
-                    }
-                }
+        // Query current documents rather than the UI's possibly stale list; report once for the whole operation.
+        // Embedded images exceed Firestore's indexed string size, so compare the fetched values.
+        campsitesRef.get()
+            .onSuccessTask { snapshot ->
+                com.google.android.gms.tasks.Tasks.whenAll(snapshot.documents.filter { it.getString("imageUrl") == inputID }.map { document ->
+                    document.reference.update("imageUrl", null)
+                })
             }
-        }
-
+            .addOnSuccessListener { onSave(true, "Changes applied!") }
+            .addOnFailureListener { onSave(false, "Failed to remove image: ${it.message}") }
     }
 }

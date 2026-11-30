@@ -109,7 +109,7 @@ fun AdminProfileCard(profile: UserProfile, onClick: () -> Unit, modifier: Modifi
 internal fun CampsiteImage(campsite: Campsite, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.campsite_placeholder)
     AsyncImage(
-        model = campsite.imageUrl?.takeIf { it.isNotBlank() },
+        model = imageModel(campsite.imageUrl),
         contentDescription = stringResource(R.string.campsite_photo, campsite.name),
         placeholder = fallback,
         fallback = fallback,
@@ -134,7 +134,7 @@ internal fun occupancyText(campsite: Campsite): String =
 internal fun ProfileImage(profile: UserProfile, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.campsite_placeholder)
     AsyncImage(
-        model = profile.profilePhotoUrl?.takeIf { it.isNotBlank() },
+        model = imageModel(profile.profilePhotoUrl),
         contentDescription = stringResource(R.string.campsite_photo, profile.name),
         placeholder = fallback,
         fallback = fallback,
@@ -148,7 +148,7 @@ internal fun ProfileImage(profile: UserProfile, modifier: Modifier = Modifier) {
 internal fun ImageCard(url: String, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.no_image)
     AsyncImage(
-        model = url.takeIf { it.isNotBlank() },
+        model = imageModel(url),
         contentDescription = stringResource(R.string.campsite_photo),
         placeholder = fallback,
         fallback = fallback,

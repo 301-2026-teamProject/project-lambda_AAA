@@ -96,7 +96,11 @@ fun LotteryWaitlistView(
     ownerId: String
 ) {
 
-    var gotEntries by remember { mutableStateOf(true) }
+    var loadError by remember(lotteryId) { mutableStateOf<String?>(null) }
+    var drawing by remember(lotteryId) { mutableStateOf(false) }
+    var drawFinished by remember(lotteryId) { mutableStateOf(false) }
+    var retryKey by remember(lotteryId) { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     val entries = remember(lotteryId) { mutableStateListOf<LotteryEntry>() }
     val entrants = remember(lotteryId) { mutableStateListOf<EntrantStatus>() }
     //val entriesStatus = remember(lotteryId) { mutableStateListOf<String>() }
@@ -110,96 +114,71 @@ fun LotteryWaitlistView(
         onDispose { lotteryDB.close() }
     }
 
-    LaunchedEffect(lotteryId) {
+    LaunchedEffect(lotteryId, retryKey) {
         lotteryDB.getLottery(lotteryId) { success, lottery, msg ->
-            if (success) {
-                numWinners = lottery?.numWinners ?: 0
+            if (success && lottery != null) {
+                numWinners = lottery.numWinners
                 currentLottery = lottery
-                if (lottery != null) {
-                    DrawController().auto(lottery) { _, _ -> }
-                }
-
-
+                loadError = null
             } else {
-                Log.e("Lottery Error", "Could not load lottery: $msg")
+                loadError = msg ?: "Could not load lottery."
             }
         }
+    }
 
-        // Search for entrants enrolled in lottery
-        try {
-
-            val waitlistSnapshot = Firebase.firestore.collection("lottery_entries")
-                .whereEqualTo("lotteryId", lotteryId)
-                .get()
-                .await()
-
-            // If there were entries, put them into a list
-            if (!waitlistSnapshot.isEmpty) {
-                numEntries = waitlistSnapshot.count()
-                val lotteryEntries = waitlistSnapshot.toObjects(LotteryEntry::class.java)
-                entries.addAll(lotteryEntries)
-
-                // For each user in the waiting list, get their names and their status
-                for (i in 0..<numEntries) {
-                    try {
-
-                        val userSnapshot = Firebase.firestore.collection("users")
-                            .document(entries[i].userId)
-                            .get()
-                            .await()
-
-                        // If there were entries, put them into a list
-                        if (userSnapshot != null && userSnapshot.exists()) {
-                            val currentEntrant = userSnapshot.toObject(UserProfile::class.java)
-                            entrants.add(EntrantStatus(
-                                name = currentEntrant?.name ?: "Unknown",
-                                status = entries[i].status.toString())
-                            )
+    // Both manual and scheduled draws update this listener without reopening the page.
+    DisposableEffect(lotteryId, retryKey) {
+        var namesJob: kotlinx.coroutines.Job? = null
+        val listener = Firebase.firestore.collection("lottery_entries")
+            .whereEqualTo("lotteryId", lotteryId)
+            .addSnapshotListener { snapshot, error ->
+                namesJob?.cancel()
+                if (error != null) {
+                    loadError = error.message ?: "Could not load waitlist."
+                    return@addSnapshotListener
+                }
+                val fresh = snapshot?.documents.orEmpty().mapNotNull { doc ->
+                    runCatching { doc.toObject(LotteryEntry::class.java)?.copy(id = doc.id) }.getOrNull()
+                }
+                entries.clear()
+                entries.addAll(fresh)
+                if (fresh.any { it.status.name !in listOf("WAITING", "WITHDRAWN") }) drawFinished = true
+                numEntries = fresh.size
+                namesJob = scope.launch {
+                    val rows = fresh.map { entry ->
+                        val name = try {
+                            Firebase.firestore.collection("users").document(entry.userId)
+                                .get().await().getString("name") ?: "Unknown entrant"
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            "Unknown entrant"
                         }
-
-                    } catch (e: Exception) {
-                        Log.e("Query Users Error", "Failed to fetch documents: ${e.message}", e)
+                        EntrantStatus(name = name, status = entry.status.name)
                     }
-
+                    entrants.clear()
+                    entrants.addAll(rows)
                 }
             }
-
-        } catch (e: Exception) {
-            Log.e("Query Lottery Entries Error", "Failed to fetch documents: ${e.message}", e)
+        onDispose {
+            namesJob?.cancel()
+            listener.remove()
         }
-
-        gotEntries = !gotEntries
-
     }
 
 
     var showNotifyDialog by rememberSaveable { mutableStateOf(false) }
     val notificationRepo = remember { NotificationRepository() }
-    val scope = rememberCoroutineScope()
     var broadcastId by rememberSaveable(lotteryId) { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var sendError by rememberSaveable { mutableStateOf("") }
     var feedback by rememberSaveable { mutableStateOf("") }
     var notificationMessage by rememberSaveable { mutableStateOf("") }
     var statusOption by remember { mutableIntStateOf(0) }
-    val filteredEntrants = remember{ mutableStateListOf<EntrantStatus>() }
-
-    // Filter entrants based on chosen option from filter button
-    when (statusOption) {
-        1 -> {
-            filteredEntrants.clear()
-            val filterResult = entrants.filter { it.status == "WAITING" }
-            filteredEntrants.addAll(filterResult)
-        }
-        2 -> {
-            filteredEntrants.clear()
-            val filterResult = entrants.filter { it.status == "WITHDRAWN" }
-            filteredEntrants.addAll(filterResult)
-        }
-        else -> {
-            filteredEntrants.clear()
-            filteredEntrants.addAll(entrants)
-        }
+    val filteredEntrants = when (statusOption) {
+        1 -> entrants.filter { it.status == "WAITING" }
+        2 -> entrants.filter { it.status == "WITHDRAWN" }
+        else -> entrants.toList()
     }
 
 
@@ -261,6 +240,13 @@ fun LotteryWaitlistView(
                     .padding(top = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                loadError?.let { error ->
+                    item {
+                        Text(error, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { retryKey++ }) { Text("Retry") }
+                    }
+                }
+
 
                 item {
                     Row(
@@ -314,13 +300,16 @@ fun LotteryWaitlistView(
                             color = AddGreen,
                             border = BorderStroke(1.dp, BorderColor),
                             modifier = Modifier.fillMaxWidth().height(45.dp)
-                                .clickable {
-                                currentLottery?.let { lottery ->
-                                    DrawController().draw(lottery) { success, msg ->
-                                        Toast.makeText(context, msg ?: (if (success) "Draw completed." else "Draw failed."), Toast.LENGTH_SHORT).show()
+                                .clickable(enabled = !drawing && !drawFinished && currentLottery?.isRegistrationEnded() == true) {
+                                    currentLottery?.let { lottery ->
+                                        drawing = true
+                                        DrawController().draw(lottery) { success, msg ->
+                                            drawing = false
+                                            if (success) drawFinished = true
+                                            Toast.makeText(context, msg ?: (if (success) "Draw completed." else "Draw failed."), Toast.LENGTH_LONG).show()
+                                        }
                                     }
-                                }
-                            },
+                                },
                         ) {
 
                             Box(
@@ -328,7 +317,7 @@ fun LotteryWaitlistView(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Draw winners",
+                                    text = if (drawing) "Drawing…" else if (drawFinished) "Draw completed" else if (currentLottery?.isRegistrationEnded() == true) "Draw winners" else "Draw after registration closes",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.surface

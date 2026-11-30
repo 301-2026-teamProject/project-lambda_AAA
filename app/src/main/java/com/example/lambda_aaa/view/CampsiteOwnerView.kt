@@ -52,6 +52,7 @@ fun CampsiteOwnerView(
     isAdmin: Boolean,
     roles: List<Role>,
     onSwitchRole: (Role) -> Unit,
+    onInbox: () -> Unit = onSentNotifications,
 ) {
     LaunchedEffect(Unit) {
         ownerController.refresh()
@@ -77,6 +78,7 @@ fun CampsiteOwnerView(
         isAdmin = isAdmin,
         roles = roles,
         onSwitchRole = onSwitchRole,
+        onInbox = onInbox,
     )
 }
 
@@ -95,7 +97,8 @@ fun CampsiteOwnerContent(
     onSentNotifications: () -> Unit,
     isAdmin: Boolean,
     roles: List<Role>,
-    onSwitchRole: (Role) -> Unit
+    onSwitchRole: (Role) -> Unit,
+    onInbox: () -> Unit = onSentNotifications
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -120,7 +123,7 @@ fun CampsiteOwnerContent(
             // TOP HEADER
             TopBar(
                 roles = roles,
-                onSentNotifications = onSentNotifications,
+                onSentNotifications = onInbox,
                 isAdmin = isAdmin,
                 onSwitchRole = onSwitchRole,
             )
@@ -194,12 +197,6 @@ fun CampsiteOwnerContent(
                     title = "Sent notifications",
                     description = "View messages and recipients",
                     onClick = onSentNotifications
-                )
-
-                AttentionCard(
-                    title = "New reservation",
-                    description = "May 14–16 · Nobody",
-                    onClick = {} // onReservationClick
                 )
 
                 Text(
