@@ -32,6 +32,11 @@ import com.example.lambda_aaa.ui.theme.SubText
 import java.io.File
 import java.io.FileOutputStream
 
+/**
+ * Renders the reservation details screen which displays campsite details
+ * Options to cancel or download a reservation
+ * Collaborators: Reservation, CsvFormatter, save, PolicyAcceptanceText
+ */
 @Composable
 fun ReservationDetailsView(
     reservation: Reservation,
@@ -169,6 +174,10 @@ fun ReservationDetailsView(
         }
     }
 }
+/**
+ * Saves the generated CSV reservation to the device's Downloads folder
+ * Collaborators: Context, MediaStore, ContentValues, Environment, Toast, File, FileOutputStream
+ */
 private fun save(context: Context, csvContent: String, filename: String) {
     var success = false
     try {
@@ -200,6 +209,9 @@ private fun save(context: Context, csvContent: String, filename: String) {
     val msg = if (success) "Downloaded '$filename'." else "Failed to save."
     Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
 }
+/**
+ * Generates a detail row for reservation details
+ */
 @Composable
 private fun Detail(label: String, value: String) {
     Column {

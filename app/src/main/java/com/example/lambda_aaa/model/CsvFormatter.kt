@@ -1,6 +1,9 @@
 package com.example.lambda_aaa.model
 
 object CsvFormatter {
+    /**
+     * Converts a Reservation object to formatted CSV file
+     */
     fun formatReservation(reservation: Reservation): String {
         val headers = "Reservation ID,Campsite ID,Lottery ID,Entrant UID,Start Date,End Date,Status,Guest Count,Rules Accepted At"
         val row = listOf(

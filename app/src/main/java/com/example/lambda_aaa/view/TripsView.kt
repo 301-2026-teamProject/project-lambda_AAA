@@ -30,6 +30,11 @@ import com.example.lambda_aaa.ui.theme.AddGreen
 import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 
+/**
+ * Displays Trips screen in the Entrant Dashboard with two tabs containing Active Reservations and Past Reservations
+ * Opens Details View when a reservation is clicked
+ * Collaborators: ReservationRepository, OwnerReservations, Reservation, ReservationDetailsView
+ */
 @Composable
 fun TripsView(entrantUid: String) {
     var selected by remember { mutableStateOf(0) }
@@ -39,7 +44,6 @@ fun TripsView(entrantUid: String) {
     var selectedReservation by remember { mutableStateOf<Reservation?>(null) }
     val repo = remember { ReservationRepository() }
     val context = LocalContext.current
-
     fun reload() {
         loading = true
         repo.getEntrantReservations(entrantUid) { success, ownerRes, msg ->
@@ -149,6 +153,9 @@ fun TripsView(entrantUid: String) {
         }
     }
 }
+/**
+ * Generates a tab for reservations in the Trips tab
+ */
 @Composable
 private fun Tab(
     text: String,
@@ -174,6 +181,10 @@ private fun Tab(
         }
     }
 }
+/**
+ * Generates a Card for individual reservations which displays campsite details
+ * Collaborators: Reservation, PolicyAcceptanceText
+ */
 @Composable
 private fun Card(
     reservation: Reservation,
