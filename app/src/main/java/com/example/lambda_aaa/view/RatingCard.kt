@@ -57,6 +57,7 @@ fun RatingCard(
     rating: Rating,
     admin: Boolean,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClick: (String) -> Unit = {},
     ) {
     Surface(
@@ -105,12 +106,13 @@ fun RatingCard(
             if (admin) {
                 Button(
                     onClick = { onClick(rating.rid) },
+                    enabled = enabled,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AddGreen,
                         contentColor = MaterialTheme.colorScheme.surface,
                     )
                 ) {
-                    Text("Remove Rating")
+                    Text("Remove rating and review")
                 }
             }
         }

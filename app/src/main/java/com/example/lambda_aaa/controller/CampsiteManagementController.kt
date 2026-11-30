@@ -102,7 +102,7 @@ class CampsiteManagementController(
         availableEnd: LocalDate?,
         onSave: (Boolean, String) -> Unit,
     ) {
-        val c = campsite ?: return
+        val c = campsite?.copy() ?: return
 
         if (name.isBlank() || address.isBlank()) {
             errorMessage = "Name and address are required."
@@ -118,7 +118,11 @@ class CampsiteManagementController(
             return
         }
 
-        // Update the model, then hand it to the repository.
+        if (!isNew && c.ownerId != uid) {
+            onSave(false, "You are not the owner of that campsite.")
+            return
+        }
+        // Keep the displayed model unchanged until Firestore accepts the save.
         // ratingAverage is deliberately not touched: it is computed from entrant ratings.
         c.name = name.trim()
         c.address = address.trim()
@@ -131,31 +135,15 @@ class CampsiteManagementController(
         c.availablePeriod = DateRange(availableStart, availableEnd)
 
         errorMessage = null
-        if (isNew) {
-            repository.addCampsite(
-                campsite = c
-            ) { success, msg ->
-                if (success) {
-                    onSave(true, "Campsite registered!")
-                } else {
-                    onSave(false, "Failed to register campsite: $msg")
-                }
-            }
-        } else {
-            if (c.ownerId == uid) {
-                repository.updateCampsite(
-                    campsite = c
-                ) { success, msg ->
-                    if (success) {
-                        onSave(true, "Changes applied!")
-                    } else {
-                        onSave(false, "Failed to apply changes: $msg")
-                    }
-                }
-            } else {
-                onSave(false, "Error: You are not the owner of that campsite.")
-            }
+        val finished: (Boolean, String?) -> Unit = { success, msg ->
+            if (success) campsite = c
+            val message = if (success) {
+                if (isNew) "Campsite registered!" else "Changes applied!"
+            } else "Could not save campsite: ${msg ?: "Please try again."}"
+            errorMessage = if (success) null else message
+            onSave(success, message)
         }
+        if (isNew) repository.addCampsite(c, finished) else repository.updateCampsite(c, finished)
     }
 
     fun geoSearch(address: String) {

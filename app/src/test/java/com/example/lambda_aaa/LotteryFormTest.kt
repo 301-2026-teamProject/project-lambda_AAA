@@ -24,7 +24,7 @@ class LotteryFormTest {
         val lottery = validForm().toLotteryOrNull()
         assertNotNull(lottery)
         lottery!!
-        assertEquals("c1", lottery.campsiteIDs[0])
+        assertEquals(listOf("c1"), lottery.campsiteIDs)
         assertEquals("May weekend lottery", lottery.name)
         assertEquals(5, lottery.numWinners)
         assertEquals(50, lottery.waitlistCapacity)
@@ -36,17 +36,17 @@ class LotteryFormTest {
 
     // Missing campsite / name
     @Test fun missingCampsite_rejected() =
-        assertNull(validForm().copy(campsiteIDs= emptyList<String>()).toLotteryOrNull())
+        assertNull(validForm().copy(campsiteIDs = emptyList()).toLotteryOrNull())
 
     @Test fun blankName_rejected() =
         assertNull(validForm().copy(name = "   ").toLotteryOrNull())
 
     @Test fun missingCampsiteAndName_rejected() =
-        assertNull(validForm().copy(campsiteIDs= emptyList<String>(), name = "").toLotteryOrNull())
+        assertNull(validForm().copy(campsiteIDs = emptyList(), name = "").toLotteryOrNull())
 
     // Winners vs capacity
-    @Test fun winnersEqualToCapacity_rejected() =
-        assertNull(validForm().copy(winnersText = "50", capacityText = "50").toLotteryOrNull())
+    @Test fun winnersEqualToCapacity_accepted() =
+        assertNotNull(validForm().copy(winnersText = "50", capacityText = "50").toLotteryOrNull())
 
     @Test fun winnersGreaterThanCapacity_rejected() =
         assertNull(validForm().copy(winnersText = "60", capacityText = "50").toLotteryOrNull())
@@ -84,4 +84,30 @@ class LotteryFormTest {
     // Extra: name is cleaned up
     @Test fun name_isTrimmed() =
         assertEquals("Lottery", validForm().copy(name = "  Lottery  ").toLotteryOrNull()?.name)
+
+    @Test fun blankCapacityMeansUnlimited() =
+        assertEquals(0, validForm().copy(capacityText = "").toLotteryOrNull()!!.waitlistCapacity)
+
+    @Test fun zeroCapacityMeansUnlimited() =
+        assertNotNull(validForm().copy(capacityText = "0").toLotteryOrNull())
+
+    @Test fun zeroAndNegativeWinnersRejected() {
+        listOf("0", "-2").forEach { assertNull(validForm().copy(winnersText = it).toLotteryOrNull()) }
+    }
+
+    @Test fun negativeCapacityRejected() =
+        assertNull(validForm().copy(capacityText = "-1").toLotteryOrNull())
+
+    @Test fun creatorAndCollaboratorsArePersistedAndDeduplicated() {
+        val lottery = validForm().copy(collaboratorIds = setOf("owner", "collaborator")).toLotteryOrNull("owner")!!
+        assertEquals(listOf("owner", "collaborator"), lottery.ownerIds)
+        assertEquals(lottery.ownerIds, lottery.toMap()["ownerIDs"])
+    }
+
+    @Test fun removingCollaboratorAlsoRemovesTheirCampsites() {
+        val form = validForm().copy(collaboratorIds = setOf("other"), campsiteIDs = listOf("c1", "c2"))
+            .removeCollaborator("other", setOf("c2"))
+        assertEquals(emptySet<String>(), form.collaboratorIds)
+        assertEquals(listOf("c1"), form.campsiteIDs)
+    }
 }

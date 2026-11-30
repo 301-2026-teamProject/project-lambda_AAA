@@ -58,7 +58,10 @@ data class CampsiteReservationsUiState(
     val bookedDates: Set<LocalDate>
         get() {
             val groups = grouped ?: return emptySet()
-            return (groups.active + groups.past).flatMap { it.period.days() }.toSet()
+            return (groups.active + groups.past).flatMap { reservation ->
+                generateSequence(reservation.period.start) { it.plusDays(1) }
+                    .takeWhile { it.isBefore(reservation.period.end) }.toList()
+            }.toSet()
         }
 }
 

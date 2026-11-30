@@ -61,10 +61,21 @@ class LotteryRepository(private val campsiteDb: FirebaseFirestore = Firebase.fir
             onResult(false, "Choose lottery stay dates and at least one campsite.")
             return
         }
+        val registration = lottery.registrationPeriod
+        if (lottery.name.isBlank() || lottery.numWinners <= 0 || lottery.waitlistCapacity < 0 ||
+            (lottery.waitlistCapacity > 0 && lottery.waitlistCapacity < lottery.numWinners) ||
+            registration == null || !registration.start.isBefore(registration.end) ||
+            !registration.end.isBefore(period.start) || !period.start.isBefore(period.end)) {
+            onResult(false, "Choose valid lottery dates, winner count, and waitlist capacity.")
+            return
+        }
         val lotteryDoc = lotteryRef.document(lotteryID)
         val campsiteDocs = lottery.campsiteIDs.distinct().map { campsiteDb.collection("campsites").document(it) }
         campsiteDb.runTransaction { transaction: Transaction ->
-            if (requireExisting) require(transaction.get(lotteryDoc).exists()) { "Lottery does not exist." }
+            val existing = transaction.get(lotteryDoc)
+            if (requireExisting) {
+                require(existing.exists()) { "Lottery does not exist." }
+            }
             val campsites = campsiteDocs.map { doc ->
                 val snapshot = transaction.get(doc)
                 require(snapshot.get("availablePeriod") != null) {
@@ -79,7 +90,9 @@ class LotteryRepository(private val campsiteDb: FirebaseFirestore = Firebase.fir
                     "${campsite.name.ifBlank { campsite.cid }} must be available from ${period.start} through ${period.end}."
                 }
             }
-            transaction.set(lotteryDoc, lottery.toMap() + ("id" to lotteryID))
+            val savedOwners = (lottery.ownerIds +
+                (existing.get("ownerIDs") as? List<*>)?.filterIsInstance<String>().orEmpty()).distinct()
+            transaction.set(lotteryDoc, lottery.toMap() + mapOf("id" to lotteryID, "ownerIDs" to savedOwners))
         }.addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e -> onResult(false, e.message) }
     }

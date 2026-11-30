@@ -24,17 +24,17 @@ class CampsiteFirestoreMapperTest {
 
     @Test fun linkedLotteryDoesNotSerializeCircularCampsite() {
         val original = Campsite(cid = "pine", availablePeriod = DateRange(start, end))
-        original.lottery = Lottery(original.cid, name = "testing", DateRange(start, start.plusDays(2)),
-            DateRange(start.minusDays(10), start.minusDays(1)), 3, waitlistCapacity = 30, "lottery-id")
+        original.lottery = Lottery(listOf(original.cid), name = "testing", bookingPeriod = DateRange(start, start.plusDays(2)),
+            registrationPeriod = DateRange(start.minusDays(10), start.minusDays(1)), numWinners = 3, waitlistCapacity = 30, id = "lottery-id")
         val fields = CampsiteFirestoreMapper.encode(original)
         val lotteryFields = fields["lottery"] as Map<*, *>
         assertFalse(lotteryFields.containsKey("campsite"))
-        assertEquals("pine", lotteryFields["campsiteID"])
+        assertEquals(listOf("pine"), lotteryFields["campsiteIDs"])
         val restored = CampsiteFirestoreMapper.decode("pine", fields)
         assertEquals("lottery-id", restored.lottery!!.id)
         assertEquals(original.lottery!!.bookingPeriod, restored.lottery!!.bookingPeriod)
         assertEquals(original.lottery!!.registrationPeriod, restored.lottery!!.registrationPeriod)
-        assertSame(restored.cid, restored.lottery!!.campsiteID)
+        assertEquals(listOf(restored.cid), restored.lottery!!.campsiteIDs)
     }
 
     @Test fun readsPreviouslyAutomaticallySerializedLocalDates() {
@@ -61,7 +61,7 @@ class CampsiteFirestoreMapperTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsLotteryForAnotherCampsite() {
         val campsite = Campsite(cid = "pine")
-        campsite.lottery = Lottery(Campsite(cid = "other").cid, name = "testing")
+        campsite.lottery = Lottery(listOf("other"), name = "testing", numWinners = 1)
         CampsiteFirestoreMapper.encode(campsite)
     }
 
@@ -76,7 +76,7 @@ class CampsiteFirestoreMapperTest {
             "numWinners" to 2L)))
         assertEquals("existing-lottery", restored.lottery!!.id)
         assertEquals(DateRange(start, end), restored.lottery!!.bookingPeriod)
-        assertSame(restored.cid, restored.lottery!!.campsiteID)
+        assertEquals(listOf(restored.cid), restored.lottery!!.campsiteIDs)
     }
 
 }
