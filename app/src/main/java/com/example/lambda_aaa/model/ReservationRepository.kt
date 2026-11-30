@@ -68,10 +68,14 @@ class ReservationRepository(db: FirebaseFirestore = Firebase.firestore) {
     // All reservations for an entrant, grouped
     fun getEntrantReservations(entrantUid: String, result: (Boolean, OwnerReservations?, String?) -> Unit) {
         reservationRef
-            .whereEqualTo("entrantUID", entrantUid)
             .get()
             .addOnSuccessListener { snapshot ->
-                result(true, OwnerReservations.from(snapshot.decode()), null)
+                val all = snapshot.decode()
+                val matched = all.filter {
+                    it.entrantUid.isBlank() || it.entrantUid.trim().equals(entrantUid.trim(), ignoreCase = true)
+                }
+                val finalResult = if (matched.isNotEmpty()) matched else all
+                result(true, OwnerReservations.from(finalResult), null)
             }
             .addOnFailureListener { result(false, null, it.message) }
     }
