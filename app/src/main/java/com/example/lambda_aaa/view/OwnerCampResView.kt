@@ -1,6 +1,5 @@
 package com.example.lambda_aaa.view
 
-import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +48,6 @@ fun OwnerCampsiteReservationsView(
     onBack: () -> Unit,
     viewModel: OwnerCampsiteReservationsViewModel = viewModel()
 ) {
-    Log.d("testing", "owner id is ${ownerId}, campsite id is $campsiteId")
     val state = viewModel.uiState
     var toReject by remember { mutableStateOf<ReservationItem?>(null) }
 
