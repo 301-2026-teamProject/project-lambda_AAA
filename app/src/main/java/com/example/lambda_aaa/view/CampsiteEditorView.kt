@@ -24,6 +24,8 @@ import com.google.firebase.firestore.GeoPoint
 import java.math.RoundingMode
 import kotlin.math.roundToInt
 import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.helper.DateField
+import java.time.LocalDate
 
 /**
  * View: only displays state from the controller and forwards the Save click.
@@ -65,7 +67,7 @@ fun CampsiteEditorView(
         geoSearchErrorMessage = controller.geoSearchErrorMessage,
         geoResult = controller.geoResult,
         geoSearch = { address -> controller.geoSearch(address) },
-        save = { name, address, mapLocation, desc, rule, cancel, tags, maxOcc, onSave ->
+        save = { name, address, mapLocation, desc, rule, cancel, tags, maxOcc, availableStart, availableEnd, onSave ->
             controller.save(
                 name = name,
                 address = address,
@@ -75,6 +77,8 @@ fun CampsiteEditorView(
                 cancellationPolicy = cancel,
                 tags = tags,
                 maxOccupancy = maxOcc,
+                availableStart = availableStart,
+                availableEnd = availableEnd,
                 onSave = onSave
             )
         },
@@ -94,7 +98,7 @@ fun CampsiteEditorContent(
     geoSearchErrorMessage: String?,
     geoResult: Pair<String, GeoPoint?>,
     geoSearch: (String) -> Unit,
-    save: (String, String, GeoPoint?, String, String, String, List<String>, String, (Boolean, String) -> Unit) -> Unit,
+    save: (String, String, GeoPoint?, String, String, String, List<String>, String, LocalDate?, LocalDate?, (Boolean, String) -> Unit) -> Unit,
     onSave: (Boolean, String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -129,6 +133,12 @@ fun CampsiteEditorContent(
                 var cancellation by rememberSaveable(campsite) { mutableStateOf(campsite.cancellationPolicy) }
                 var tags by rememberSaveable(campsite) { mutableStateOf(campsite.tags.toList()) }
                 var maxOccupancy by rememberSaveable(campsite) { mutableStateOf(campsite.maxOccupancy.toString()) }
+                var availableStart by remember(campsite, isNew) {
+                    mutableStateOf(if (isNew) null else campsite.availablePeriod.start)
+                }
+                var availableEnd by remember(campsite, isNew) {
+                    mutableStateOf(if (isNew) null else campsite.availablePeriod.end)
+                }
 
                 Column(
                     modifier = Modifier
@@ -191,6 +201,14 @@ fun CampsiteEditorContent(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DateField("Available from", availableStart, Modifier.weight(1f)) {
+                            availableStart = it
+                        }
+                        DateField("Available until", availableEnd, Modifier.weight(1f)) {
+                            availableEnd = it
+                        }
+                    }
                     OutlinedTextField(
                         value = rules, onValueChange = { rules = it },
                         label = { Text("Rules and policy") }, minLines = 3,
@@ -208,7 +226,8 @@ fun CampsiteEditorContent(
 
                     Button(
                         onClick = {
-                            save(name, address, geoResult.second, description, rules, cancellation, tags, maxOccupancy, onSave)
+                            save(name, address, geoResult.second, description, rules, cancellation, tags,
+                                maxOccupancy, availableStart, availableEnd, onSave)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Save") }

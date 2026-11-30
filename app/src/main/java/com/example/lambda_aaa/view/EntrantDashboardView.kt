@@ -165,8 +165,8 @@ fun EntrantDashboardView(
                         TextButton(
                             onClick = { onQrScan() },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = Color.Black
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             )
                         ) { Text("Scan QR Code") }
 
