@@ -22,6 +22,8 @@ import java.io.IOException
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDate
+import com.example.lambda_aaa.model.DateRange
 
 /**
  * loads the campsite by cid, and pushes the edited values
@@ -96,6 +98,8 @@ class CampsiteManagementController(
         cancellationPolicy: String,
         tags: List<String>,
         maxOccupancy: String,
+        availableStart: LocalDate?,
+        availableEnd: LocalDate?,
         onSave: (Boolean, String) -> Unit,
     ) {
         val c = campsite ?: return
@@ -109,6 +113,10 @@ class CampsiteManagementController(
             errorMessage = "Maximum occupancy must be a whole number greater than 0."
             return
         }
+        if (availableStart == null || availableEnd == null || !availableEnd.isAfter(availableStart)) {
+            errorMessage = "Choose an availability start and end date, with the end after the start."
+            return
+        }
 
         // Update the model, then hand it to the repository.
         // ratingAverage is deliberately not touched: it is computed from entrant ratings.
@@ -120,6 +128,7 @@ class CampsiteManagementController(
         c.cancellationPolicy = cancellationPolicy.trim()
         c.tags = tags
         c.maxOccupancy = maxOccupancy
+        c.availablePeriod = DateRange(availableStart, availableEnd)
 
         errorMessage = null
         if (isNew) {
