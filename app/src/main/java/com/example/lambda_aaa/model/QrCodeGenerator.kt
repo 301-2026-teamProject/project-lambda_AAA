@@ -19,6 +19,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 object QrCodeGenerator {
+    /**
+     * Generates a QR code from a string into an Android Bitmap
+     * Collaborators: BarcodeFormat, MultiFormatWriter, Bitmap, Color
+     */
     fun generateBitmap(content: String, width: Int = 512, height: Int = 512): Bitmap {
         val matrix = MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, width, height)
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
@@ -29,6 +33,10 @@ object QrCodeGenerator {
         }
         return bmp
     }
+    /**
+     * Converts a Base-64 string to an Android Bitmap
+     * Collaborators: Base64, BitmapFactory, Bitmap
+     */
     fun base64ToBitmap(base64Str: String): Bitmap? {
         return try {
             val data = if (base64Str.contains(",")) base64Str.substringAfter(",") else base64Str
@@ -38,6 +46,10 @@ object QrCodeGenerator {
             null
         }
     }
+    /**
+     * Saves a QR code image to the device's Downloads folder as a JPEG file using Mediastore
+     * Collaborators: Context, Bitmap, Mediastore, ContentValues, Environment, Toast
+     */
     fun save(context: Context, bitmap: Bitmap, campsiteName: String) {
         val filename = "Campsite_${campsiteName.replace(Regex("[^a-zA-Z0-9]"), "_")}_QR.jpg"
         var fos: OutputStream? = null
@@ -71,6 +83,10 @@ object QrCodeGenerator {
         val msg = if (success) "Downloaded '$filename' to Downloads folder!" else "Failed to download QR code."
         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
     }
+    /**
+     * Compresses a QR code into a JPEG format, converts it into a Base-64 string, and stores it into the imageUrl field
+     * Collaborators: Campsite, Firestore, ByteArrayOutputStream, Base64, Bitmap
+     */
     fun upload(campsiteId: String, bitmap: Bitmap, onResult: (Boolean, String?) -> Unit) {
         try {
             val baos = ByteArrayOutputStream()
