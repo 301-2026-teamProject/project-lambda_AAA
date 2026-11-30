@@ -4,10 +4,8 @@ import com.example.lambda_aaa.model.*
 import com.google.android.gms.tasks.Task
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.installations.FirebaseInstallations
-import java.time.LocalDate
 
 /** Reads the current Lottery.toMap() schema without changing the team's shared classes. */
 class FirestoreCampsiteDetailDataSource(
@@ -16,6 +14,8 @@ class FirestoreCampsiteDetailDataSource(
     private val entries: EntryRepository = EntryRepository(),
     private val installationId: () -> Task<String> = { FirebaseInstallations.getInstance().id },
 ) : CampsiteDetailDataSource {
+    private val users = UserRepository(db, observeProfiles = false)
+
     override fun getCampsite(cid: String, result: (Boolean, Campsite?, String?) -> Unit) =
         campsites.getCampsite(cid, result)
 
@@ -33,19 +33,11 @@ class FirestoreCampsiteDetailDataSource(
     }
 
     override fun getEntrantId(result: (Boolean, String?, String?) -> Unit) {
-        installationId().addOnSuccessListener { deviceId ->
-            db.collection("users").whereEqualTo("userDeviceID", deviceId).get()
-                .addOnSuccessListener { snapshot ->
-                    // Never join as a placeholder, an installation ID, or an ambiguous duplicate profile.
-                    if (!snapshot.isEmpty) {
-                        result(true, snapshot.documents.first().id, null)
-                    } else {
-                        db.collection("users").limit(1).get().addOnSuccessListener { fallback ->
-                            if (!fallback.isEmpty) result(true, fallback.documents.first().id, null)
-                            else result(false, null, "A unique saved profile is required.")
-                        }.addOnFailureListener { result(false, null, it.message) }
-                    }
-                }.addOnFailureListener { result(false, null, it.message) }
+        installationId().onSuccessTask { deviceId ->
+            users.findByDeviceId(deviceId)
+        }.addOnSuccessListener { profile ->
+            if (profile == null) result(false, null, "A saved profile is required. Please restart the app.")
+            else result(true, profile.uid, null)
         }.addOnFailureListener { result(false, null, it.message) }
     }
 
@@ -75,6 +67,12 @@ class FirestoreCampsiteDetailDataSource(
             val ids = fields["campsiteIDs"] as? List<*> ?: listOfNotNull(fields["campsiteID"] as? String)
             require(ids.contains(campsite.cid) || fields["campsiteID"] == campsite.cid) { "Invalid lottery campsite." }
             return Lottery.fromMap(id, fields)
+        }
+    }
+
+    override fun getRatings(cid: String, result: (Boolean, List<Rating>, String?) -> Unit) {
+        campsites.getCampsiteRatings(campsiteId = cid) { success, ratings, msg ->
+            result(success, ratings, msg)
         }
     }
 }

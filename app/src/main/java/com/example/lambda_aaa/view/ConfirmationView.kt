@@ -52,6 +52,13 @@ import com.example.lambda_aaa.model.Campsite
 import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.UserProfile
 import com.example.lambda_aaa.model.UserRepository
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
 
 @Composable
 fun ConfirmationView(
@@ -168,7 +175,7 @@ fun ConfirmationView(
                         ) {
                             Text(
                                 text = inputName,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.surface,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.semantics { heading() }
@@ -279,9 +286,9 @@ fun ConfirmationView(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(82.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
+                            .height(41.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, BorderColor)
                     ) {
 
@@ -303,7 +310,15 @@ fun ConfirmationView(
 
                 if (inputType == "Campsite") {
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                // Editable admin remove notice
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(82.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, BorderColor)
+                ) {
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -339,7 +354,7 @@ fun ConfirmationView(
                             .fillMaxWidth()
                             .height(41.dp),
                         shape = RoundedCornerShape(13.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, BorderColor)
                     ) {
                         Box(
@@ -363,7 +378,7 @@ fun ConfirmationView(
                             .fillMaxWidth()
                             .height(41.dp),
                         shape = RoundedCornerShape(13.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, BorderColor)
                     ) {
                         Box(
@@ -410,7 +425,7 @@ fun ConfirmationView(
                         .fillMaxWidth()
                         .height(41.dp),
                     shape = RoundedCornerShape(13.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, BorderColor)
                 ) {
                     Box(
@@ -445,7 +460,7 @@ private fun TopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp)
         ) {
             // Back button
@@ -455,7 +470,7 @@ private fun TopBar(
                     .size(40.dp)
                     .align(Alignment.CenterStart),
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, BorderColor)
             ) {
                 Box(
@@ -486,7 +501,7 @@ private fun TopBar(
                     onClick = onExtra,
                     modifier = Modifier.size(40.dp),
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, BorderColor)
                 ) {
                     Box(
@@ -520,7 +535,7 @@ private fun SummaryCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke( 1.dp, BorderColor)
     ) {
         Column(

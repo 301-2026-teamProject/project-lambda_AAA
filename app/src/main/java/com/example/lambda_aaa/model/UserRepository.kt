@@ -5,27 +5,65 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
 import kotlin.collections.orEmpty
 
 /**
- * Read-only access to the "users" collection (document id == uid).
+ * Profile access and installation-based identity for the "users" collection (document id == uid).
  */
-class UserRepository {
+class UserRepository(
+    db: FirebaseFirestore = Firebase.firestore,
+    observeProfiles: Boolean = true,
+) {
     private val _profiles = mutableStateListOf<UserProfile>()
-    private val usersRef = Firebase.firestore.collection("users")
-    var isLoading by mutableStateOf(true)
+    private val usersRef = db.collection("users")
+    var isLoading by mutableStateOf(observeProfiles)
         private set
     var errorMessage by mutableStateOf<String?>(null)
         private set
     private var listener: ListenerRegistration? = null
 
-    init { refresh() }
+    // Identity-only callers do not need a listener on every user profile.
+    init { if (observeProfiles) refresh() }
+
+    /** Resolves a unique saved profile using its document ID as the UID. */
+    fun findByDeviceId(deviceId: String): Task<UserProfile?> {
+        if (deviceId.isBlank()) {
+            return Tasks.forException(IllegalArgumentException("Installation ID is unavailable. Please retry."))
+        }
+        // A cached or arbitrary first profile must never identify an entrant.
+        return usersRef.whereEqualTo("deviceId", deviceId)
+            .limit(2).get(Source.SERVER).continueWith { task ->
+                val documents = task.result.documents
+                check(documents.size <= 1) {
+                    "Multiple profiles match this installation. Please contact support."
+                }
+                documents.singleOrNull()?.let { ProfileFirestoreMapper.decode(it.id, it.data.orEmpty()) }
+            }
+    }
+
+    fun getOrCreate(deviceId: String, initialProfile: UserProfile): Task<UserProfile> =
+        findByDeviceId(deviceId).onSuccessTask { existing ->
+            if (existing != null) {
+                Tasks.forResult(existing)
+            } else {
+                val ref = usersRef.document()
+                val profile = initialProfile.copy(uid = ref.id, deviceId = deviceId)
+                val fields = ProfileFirestoreMapper.encode(profile) +
+                    ("creationDate" to FieldValue.serverTimestamp())
+                ref.set(fields).onSuccessTask { Tasks.forResult(profile) }
+            }
+        }
 
     fun refresh() {
         listener?.remove()

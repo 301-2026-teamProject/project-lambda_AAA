@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.google.firebase.firestore.GeoPoint
 import java.math.RoundingMode
 import kotlin.math.roundToInt
+import com.example.lambda_aaa.ui.theme.SubText
 
 /**
  * View: only displays state from the controller and forwards the Save click.
@@ -198,11 +199,6 @@ fun CampsiteEditorContent(
                     OutlinedTextField(
                         value = cancellation, onValueChange = { cancellation = it },
                         label = { Text("Cancellation policy") }, minLines = 2,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = campsite.ratingAverage.toString(), onValueChange = {},
-                        label = { Text("Rating average") }, readOnly = true, enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                     )
 

@@ -12,6 +12,7 @@ import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.QuerySnapshot
+import kotlinx.coroutines.tasks.await
 
 class CampsiteRepository {
     private val _campsites = mutableStateListOf<Campsite>()
@@ -176,17 +177,90 @@ class CampsiteRepository {
      * @param campsiteId the unique ID identifying the campsite that was reviewed
      * @param onResult the lambda handling the result of the database interaction
      */
-    fun addCampsiteRating(
+//    fun addCampsiteRating(
+//        rating: Rating,
+//        campsiteId: String,
+//        onResult: (Boolean, String?) -> Unit
+//    ) {
+//        campsitesRef.document(campsiteId)
+//            .collection("ratings")
+//            .add(rating)
+//            .addOnSuccessListener { onResult(true, null) }
+//            .addOnFailureListener { e -> onResult(false, e.message ) }
+//    }
+
+    suspend fun addCampsiteRating(
         rating: Rating,
         campsiteId: String,
         onResult: (Boolean, String?) -> Unit
     ) {
-        campsitesRef.document(campsiteId)
-            .collection("ratings")
-            .add(rating)
-            .addOnSuccessListener { onResult(true, null) }
-            .addOnFailureListener { e -> onResult(false, e.message ) }
+        try {
+            val db = Firebase.firestore
+            val newRatingDoc = campsitesRef.document(campsiteId).collection("ratings").document()
 
+            val ratings = campsitesRef.document(campsiteId)
+                .collection("ratings")
+                .get()
+                .await()
+                .toObjects<Rating>()
+            val ratingSum = ratings.sumOf { it.stars } + rating.stars
+            val ratingCount = ratings.size + 1
+
+            db.runTransaction { transaction ->
+                transaction.set(newRatingDoc, rating)
+                transaction.update(
+                    campsitesRef.document(campsiteId),
+                    mapOf(
+                        "ratingAverage" to ratingSum.toDouble()/ratingCount,
+                        "ratingCount" to ratingCount
+                    )
+                )
+            }.await()
+
+            onResult(true, null)
+        } catch(e: Exception) {
+            onResult(false, e.message)
+        }
+    }
+
+    suspend fun removeCampsiteRatings(
+        cid: String,
+        rid: String,
+        onResult: (Boolean, String?) -> Unit,
+    ) {
+        try {
+            val db = Firebase.firestore
+            val docRef = campsitesRef.document(cid).collection("ratings").document(rid)
+
+            val ratings = campsitesRef.document(cid)
+                .collection("ratings")
+                .get()
+                .await()
+                .toObjects<Rating>()
+            var ratingSum = ratings.sumOf { it.stars }
+            val ratingCount = ratings.size - 1
+
+            db.runTransaction { transaction ->
+                val snapshot = transaction.get(docRef)
+
+                if (snapshot.exists()) {
+                    ratingSum -= (snapshot.getLong("stars") ?: 0L).toInt()
+                    transaction.delete(docRef)
+                }
+
+                transaction.update(
+                    campsitesRef.document(cid),
+                    mapOf(
+                        "ratingAverage" to ratingSum.toDouble()/ratingCount,
+                        "ratingCount" to ratingCount
+                    )
+                )
+            }.await()
+
+            onResult(true, null)
+        } catch(e: Exception) {
+            onResult(false, e.message)
+        }
     }
 
     fun getCampsiteRatings(

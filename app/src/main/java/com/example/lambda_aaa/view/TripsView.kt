@@ -18,6 +18,13 @@ import androidx.compose.ui.unit.sp
 import com.example.lambda_aaa.model.Reservation
 import com.example.lambda_aaa.model.ReservationRepository
 import com.example.lambda_aaa.model.OwnerReservations
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.ui.theme.AddGreen
+import com.example.lambda_aaa.ui.theme.FilterSelectColor
+import com.example.lambda_aaa.ui.theme.SelectColor
 
 @Composable
 fun TripsView(entrantUid: String) {
@@ -113,8 +120,8 @@ private fun Tab(
         modifier = modifier
             .height(42.dp)
             .clickable { onClick() },
-        color = if (selected) SelectColor else Color.White,
-        contentColor = if (selected) Color.White else HeaderColor,
+        color = if (selected) SelectColor else MaterialTheme.colorScheme.surface,
+        contentColor = if (selected) MaterialTheme.colorScheme.surface else HeaderColor,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, if (selected) SelectColor else BorderColor)
     ) {
@@ -131,7 +138,7 @@ private fun Tab(
 private fun Card(reservation: Reservation) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, BorderColor)
     ) {
@@ -167,6 +174,7 @@ private fun Card(reservation: Reservation) {
                 fontSize = 12.sp,
                 color = SubText
             )
+            PolicyAcceptanceText(reservation.rulesAcceptedAt)
         }
     }
 }

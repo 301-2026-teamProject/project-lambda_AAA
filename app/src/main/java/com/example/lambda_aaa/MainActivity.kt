@@ -1,6 +1,11 @@
 // Defines the Android entry point and the initial Compose application shell.
 package com.example.lambda_aaa
 
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.lambda_aaa.model.BookingViewModel
+import com.example.lambda_aaa.view.BookingScreen
 import android.os.Bundle
 import android.util.Log
 import android.net.Uri
@@ -76,17 +81,18 @@ import com.example.lambda_aaa.model.MessagingRepository
 import com.example.lambda_aaa.view.AdminNotificationView
 import com.example.lambda_aaa.view.MessagingView
 import com.example.lambda_aaa.view.NotificationView
-import com.example.lambda_aaa.view.Background
-import com.example.lambda_aaa.view.HeaderColor
-import com.example.lambda_aaa.view.SubText
-import com.example.lambda_aaa.view.BorderColor
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
 import com.example.lambda_aaa.model.NotificationRepository
-import com.example.lambda_aaa.model.UserProfilesRepository
 import com.example.lambda_aaa.view.AdminDashboardView
 import com.example.lambda_aaa.view.ConfirmationView
 import com.example.lambda_aaa.view.EntrantLotteryView
 import com.example.lambda_aaa.view.ModerationView
 import com.example.lambda_aaa.view.OwnerLotteryView
+import androidx.compose.material3.Button
+import kotlinx.coroutines.CancellationException
 import com.example.lambda_aaa.model.UserRepository
 import com.example.lambda_aaa.view.BanNoticeScreen
 import com.example.lambda_aaa.view.EntrantRatingView
@@ -95,10 +101,16 @@ import com.example.lambda_aaa.view.OwnerCampsiteReservationsView
 import com.example.lambda_aaa.view.QrScreenView
 import com.google.firebase.auth.auth
 import com.example.lambda_aaa.view.AdminRatingView
+import com.example.lambda_aaa.view.theme.LocalThemeController
+import com.example.lambda_aaa.view.theme.ThemeController
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
 
 // ids for testing before identification is fixed
 private const val OWNER_ID = "1hQDbywHu0OqUQ0TGWwE"   // owner id
-private const val ALEX_ID = "605fNj3nF1gfaxP6cB9Z"    // Alex (entrant) id
 
 private data class ScreenTabs(
     val id: String,
@@ -120,7 +132,6 @@ private val OwnerTabs = listOf(
     ScreenTabs("OwnerLottery", "Lotteries", Icons.Filled.ConfirmationNumber),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
 )
-
 private val AdminTabs = listOf(
     ScreenTabs("AdminDashboard", "Home", Icons.Outlined.Dashboard),
     ScreenTabs("Profile", "Profile", Icons.Filled.PersonOutline),
@@ -133,8 +144,19 @@ class MainActivity : ComponentActivity() {
         Firebase.firestore
         enableEdgeToEdge()
         setContent {
-            CampsiteReservationTheme {
-                CampsiteReservationApp()
+            val systemDark = isSystemInDarkTheme()
+            val themeController = remember { ThemeController(initialDark = systemDark) }
+
+            CompositionLocalProvider(LocalThemeController provides themeController)
+            {
+                CampsiteReservationTheme(darkTheme = themeController.isDarkMode) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background
+                    ) {
+                        CampsiteReservationApp()
+                    }
+                }
             }
         }
     }
@@ -161,11 +183,11 @@ fun CampsiteReservationApp(
     ) }
     val notificationRepo = remember { NotificationRepository() }
 
-    var installationId by remember {mutableStateOf("")}
+    var identityError by remember { mutableStateOf<String?>(null) }
+    var identityAttempt by remember { mutableStateOf(0) }
     var identifiedUser by remember { mutableStateOf(false) }
-    var currentUser by remember {mutableStateOf(
+    var currentUser by remember { mutableStateOf(
         UserProfile(
-            uid = ALEX_ID,
             name = "Alex Camper",
             email = "alex@example.ca",
             phone = "780-555-0123",
@@ -176,50 +198,45 @@ fun CampsiteReservationApp(
     )} // A default user initialized for first time users
 
 
-    LaunchedEffect(Unit) {
-        // Adapted from Google for Developers Firebase Documentation, Fundamentals: "Manage Firebase
-        // installations and IDs"
-        // https://firebase.google.com/docs/projects/manage-installations#kotlin_1
-        // Retrieved 2026-10-30
-        // Changes: Changed into a try-catch block due to asynchronous issues.
+    LaunchedEffect(identityAttempt) {
+        identityError = null
         try {
-
-            installationId = FirebaseInstallations.getInstance().id.await()
-            Log.d("Installations", "Installation ID is: $installationId")
-
-        } catch (e: Exception) {
-            Log.e("Installations", "Unable to get Installation ID", e)
-        }
-
-        try {
-
-            val result =  Firebase.firestore.collection("users")
-                .whereEqualTo("deviceId", installationId)
-                .get()
-                .await()
-
-            // If user does not exist, put placeholder user information into database
-            if (result.isEmpty) {
-                currentUser.updateDeviceId(installationId)
-                Firebase.firestore.collection("users").add(currentUser)
-            } else { // Otherwise get user information from database
-                currentUser = result.documents[0].toObject(UserProfile::class.java)!!
-            }
-
-            identifiedUser = !identifiedUser
-
+            val installationId = FirebaseInstallations.getInstance().id.await()
+            currentUser = userRepo.getOrCreate(installationId, currentUser).await()
+            identifiedUser = true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Identification Error", "Unable to identify user", e)
+            identityError = e.message ?: "Unable to identify your profile. Please retry."
         }
-
     }
 
     if (identifiedUser && currentUser.banCheck == null) {
         Log.d("Check my uid", "Your uid is: ${currentUser.uid}")
+        var activeRole by rememberSaveable {
+            mutableStateOf(
+                when {
+                    currentUser.roles.contains(Role.ADMIN) -> Role.ADMIN
+                    currentUser.roles.contains(Role.OWNER) -> Role.OWNER
+                    else -> Role.ENTRANT
+                }
+            )
+        }
+        val selectedMenu = when (activeRole) {
+            Role.ADMIN -> AdminTabs
+            Role.OWNER -> OwnerTabs
+            else -> EntrantTabs
+        }
+        val profileController = ProfileController(currentUser)
+        var selectedTab by rememberSaveable { mutableStateOf(selectedMenu.first().id) }
 
-        var selectedMenu = if (currentUser.roles.contains(Role.ADMIN)) AdminTabs else if (currentUser.roles.contains(Role.OWNER)) OwnerTabs else EntrantTabs
-        var profileController = ProfileController(currentUser)
-        var selectedTab by remember { mutableStateOf(selectedMenu.first().id) }
+        DisposableEffect(Unit) {
+            Log.d("Tabs", "App created")
+            onDispose { Log.d("Tabs", "App destroyed") }
+        }
+        SideEffect { Log.d("Tabs", "activeRole = $activeRole, menu = ${selectedMenu.first().id}") }
+
         val waitlistRoute = "OwnerLotteryWaitlist/{lotteryId}"
         val lotteryArg = navArgument("lotteryId"){
             type = NavType.StringType
@@ -242,7 +259,6 @@ fun CampsiteReservationApp(
             NavHost(
                 navController = navController,
                 startDestination = selectedMenu.first().id,
-                //startDestination = "OwnerLotteryWaitlist",
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -254,15 +270,19 @@ fun CampsiteReservationApp(
                         isAdmin = currentUser.roles.contains(Role.ADMIN),
                         roles = currentUser.roles,
                         onSwitchRole = { role ->
-                            selectedMenu = when (role) {
+                            activeRole = role
+                            val menu = when (role) {
                                 Role.ENTRANT -> EntrantTabs
                                 Role.OWNER -> OwnerTabs
                                 Role.ADMIN -> AdminTabs
                             }
-                            selectedTab = selectedMenu.first().id
+                            selectedTab = menu.first().id
                             navController.navigate(selectedTab)
+                            Log.d("Tabs", "switching to $role")
                         },
-                        onCampsiteClick = { navController.navigate("campsite/${Uri.encode(it)}") })
+                        onCampsiteClick = { navController.navigate("campsite/${Uri.encode(it)}") },
+                        onQrScan = { navController.navigate("EntrantQrScanner") }
+                    )
                 }
                 composable("campsite/{cid}", arguments = listOf(navArgument("cid") { type = NavType.StringType })) { entry ->
                     val cid = entry.arguments?.getString("cid") ?: return@composable
@@ -273,13 +293,33 @@ fun CampsiteReservationApp(
                         onRate = { campsiteId -> navController.navigate("EntrantReviewCampsite/$campsiteId")},
                         onClickAdminRating = { navController.navigate("EntrantRatingView_${Uri.encode(cid)}") },
                     ) }
-                composable("EntrantLottery") { EntrantLotteryView() }
+                composable("EntrantLottery") {
+                    EntrantLotteryView(userId = currentUser.uid, onOpenBooking = { lotteryId ->
+                        navController.navigate("Booking/${Uri.encode(lotteryId)}")
+                    })
+                }
+                composable("Booking/{lotteryId}", arguments = listOf(navArgument("lotteryId") { type = NavType.StringType })) { entry ->
+                    val lotteryId = entry.arguments?.getString("lotteryId") ?: return@composable
+                    val bookingViewModel = viewModel<BookingViewModel>(
+                        key = "booking-$lotteryId-${currentUser.uid}",
+                        factory = viewModelFactory {
+                            initializer { BookingViewModel(lotteryId, currentUser.uid) }
+                        }
+                    )
+                    BookingScreen(bookingViewModel,
+                        onBack = { navController.popBackStack() },
+                        onTrips = {
+                            selectedTab = "EntrantTrips"
+                            navController.navigate("EntrantTrips") { popUpTo("Booking/{lotteryId}") { inclusive = true } }
+                        })
+                }
                 composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
                 composable("Profile") {
                     EntrantProfileView(navController, profileController)
                 }
                 composable("EntrantNotifications") {
-                    NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() })
+                    NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() },
+                        onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") })
                 }
                 composable("EntrantMessage") {
                     val messagingController = remember { MessagingController(currentUser.uid, Role.ENTRANT, messagingRepo) }
@@ -289,7 +329,10 @@ fun CampsiteReservationApp(
                     })
                 }
 
-                composable("EntrantQrScanner") { QrScreenView(navController) }
+                composable("EntrantQrScanner") { QrScreenView(
+                    onBack = { navController.popBackStack() },
+                    onSuccess = { campsiteId -> navController.navigate("campsite/$campsiteId")})
+                }
 
                 composable(
                     route = "EntrantReviewCampsite/{campsiteId}",
@@ -298,7 +341,15 @@ fun CampsiteReservationApp(
                     val campsiteId = entry.arguments?.getString("campsiteId")
 
                     if (campsiteId != null) {
-                        EntrantRatingView(name = currentUser.name, onCancel = { navController.popBackStack() }, campsiteId)
+                        EntrantRatingView(
+                            name = currentUser.name,
+                            onCancel = { navController.popBackStack() },
+                            campsiteId = campsiteId,
+                            controller = AdminRatingController(
+                                cid = campsiteId,
+                                repository = campsiteRepo
+                            )
+                        )
                     }
                 }
 
@@ -313,13 +364,15 @@ fun CampsiteReservationApp(
                         isAdmin = currentUser.roles.contains(Role.ADMIN),
                         roles = currentUser.roles,
                         onSwitchRole = { role ->
-                            selectedMenu = when (role) {
+                            activeRole = role
+                            val menu = when (role) {
                                 Role.ENTRANT -> EntrantTabs
                                 Role.OWNER -> OwnerTabs
                                 Role.ADMIN -> AdminTabs
                             }
-                            selectedTab = selectedMenu.first().id
+                            selectedTab = menu.first().id
                             navController.navigate(selectedTab)
+                            Log.d("Tabs", "switching to $role")
                         },
                     )
                 }
@@ -372,13 +425,15 @@ fun CampsiteReservationApp(
                     },
                     roles = currentUser.roles,
                     onSwitchRole = { role ->
-                        selectedMenu = when (role) {
+                        activeRole = role
+                        val menu = when (role) {
                             Role.ENTRANT -> EntrantTabs
                             Role.OWNER -> OwnerTabs
                             Role.ADMIN -> AdminTabs
                         }
-                        selectedTab = selectedMenu.first().id
+                        selectedTab = menu.first().id
                         navController.navigate(selectedTab)
+                        Log.d("Tabs", "switching to $role")
                     },
                     onOpenLogs = { navController.navigate("AdminNotificationLogs") }
                     )
@@ -456,13 +511,19 @@ fun CampsiteReservationApp(
     } else {
 
         Column (
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("Identifying user...", fontSize = 24.sp)
+            Text(identityError ?: "Identifying user...", fontSize = 24.sp)
             Spacer(modifier = Modifier.height(8.dp))
-            CircularProgressIndicator()
+            if (identityError == null) {
+                CircularProgressIndicator()
+            } else {
+                Button(onClick = { identityAttempt++ }) { Text("Retry") }
+            }
         }
 
     }
@@ -487,7 +548,7 @@ private fun DrawBottomBar(
         val effectiveSelectedTab = tabs.firstOrNull { it.id == selectedTab }?.id
 
         Surface(
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 0.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {

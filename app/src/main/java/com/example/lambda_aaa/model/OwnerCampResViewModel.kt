@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import java.time.YearMonth
+import java.time.LocalDate
 
 /**
  * Different views in reservations screen
@@ -11,7 +13,8 @@ import androidx.compose.runtime.setValue
 enum class ReservationView(val label: String) {
     ACTIVE("Active"),
     PAST("Past"),
-    CANCELLED("Cancelled")
+    CANCELLED("Cancelled"),
+    BOOKED("Booked dates")
 }
 
 /**
@@ -30,12 +33,13 @@ data class ReservationItem(
  */
 data class CampsiteReservationsUiState(
     val isLoading: Boolean = true,
-    val selectedView: ReservationView = ReservationView.ACTIVE,
+    val selectedView: ReservationView = ReservationView.BOOKED,
     val grouped: OwnerReservations? = null,
     val names: Map<String, String> = emptyMap(),
     val error: String? = null,
     val rejectingIds: Set<String> = emptySet(),  // reservations currently being rejected
-    val actionError: String? = null
+    val actionError: String? = null,
+    val displayedMonth: YearMonth = YearMonth.now()
 ) {
     // The cards for whichever view is selected
     val visible: List<ReservationItem>
@@ -45,8 +49,16 @@ data class CampsiteReservationsUiState(
                 ReservationView.ACTIVE -> groups.active
                 ReservationView.PAST -> groups.past
                 ReservationView.CANCELLED -> groups.cancelled + groups.rejected
+                ReservationView.BOOKED -> emptyList()   // the calendar shows these instead
             }
             return list.map { ReservationItem(it, names[it.entrantUid] ?: "Unnamed entrant") }
+        }
+
+    /** Every day this campsite is booked, from active and past reservations. */
+    val bookedDates: Set<LocalDate>
+        get() {
+            val groups = grouped ?: return emptySet()
+            return (groups.active + groups.past).flatMap { it.period.days() }.toSet()
         }
 }
 
@@ -116,5 +128,17 @@ class OwnerCampsiteReservationsViewModel(
                 )
             }
         }
+    }
+
+    fun previousMonth() {
+        uiState = uiState.copy(displayedMonth = uiState.displayedMonth.minusMonths(1))
+    }
+
+    fun nextMonth() {
+        uiState = uiState.copy(displayedMonth = uiState.displayedMonth.plusMonths(1))
+    }
+
+    fun goToCurrentMonth() {
+        uiState = uiState.copy(displayedMonth = YearMonth.now())
     }
 }

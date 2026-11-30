@@ -43,6 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.DropdownMenu
 import com.example.lambda_aaa.model.Role
 import androidx.compose.material3.DropdownMenuItem
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import com.example.lambda_aaa.view.theme.DarkModeToggle
+import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun AdminDashboardView (
@@ -231,11 +237,10 @@ private fun AdminTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 17.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Icon(
                 imageVector = Icons.Outlined.Security,
                 contentDescription = "Admin",
@@ -280,6 +285,7 @@ private fun AdminTopBar(
                     }
                 }
             }
+            DarkModeToggle()
         }
 
         // Thin bottom border
@@ -301,7 +307,7 @@ private fun StatCard(
     Surface(
         modifier = modifier.height(74.dp),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, BorderColor)
     ) {
         Column(
@@ -343,7 +349,7 @@ private fun AdminBrowseCard(
             .fillMaxWidth()
             .height(74.dp),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, BorderColor)
     ) {
         Row(

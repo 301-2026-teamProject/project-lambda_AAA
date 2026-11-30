@@ -18,7 +18,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
-
 object QrCodeGenerator {
     fun generateBitmap(content: String, width: Int = 512, height: Int = 512): Bitmap {
         val matrix = MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, width, height)

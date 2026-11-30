@@ -156,7 +156,15 @@ fun CampsiteReservationApp(
             val campsiteId = entry.arguments?.getString("campsiteId")
 
             if (campsiteId != null) {
-                EntrantRatingView(name = name, onCancel = { navController.popBackStack() }, campsiteId)
+                EntrantRatingView(
+                    name = name,
+                    onCancel = { navController.popBackStack() },
+                    campsiteId = campsiteId,
+                    controller = AdminRatingController(
+                        cid = campsiteId,
+                        repository = repo,
+                    )
+                )
             }
         }
 

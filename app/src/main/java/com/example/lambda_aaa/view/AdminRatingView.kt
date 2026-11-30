@@ -45,6 +45,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.res.stringResource
 import com.example.lambda_aaa.R
 import androidx.compose.material3.SnackbarHostState
+import com.example.lambda_aaa.ui.theme.Background
+import com.example.lambda_aaa.ui.theme.BorderColor
+import com.example.lambda_aaa.ui.theme.HeaderColor
+import com.example.lambda_aaa.ui.theme.SubText
+import androidx.compose.runtime.mutableStateOf
+import com.example.lambda_aaa.model.Rating
+import androidx.compose.runtime.getValue
 
 @Composable
 fun AdminRatingView(
@@ -118,7 +125,7 @@ private fun AdminTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = 16.dp)
         ) {
             // Back button
@@ -128,7 +135,7 @@ private fun AdminTopBar(
                     .size(40.dp)
                     .align(Alignment.CenterStart),
                 shape = RoundedCornerShape(14.dp),
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, BorderColor)
             ) {
                 Box(
