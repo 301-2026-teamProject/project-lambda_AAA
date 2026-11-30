@@ -78,7 +78,9 @@ import com.example.lambda_aaa.ui.theme.AddGreen
 import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 import androidx.compose.material3.MaterialTheme
-import java.time.LocalDate
+import com.example.lambda_aaa.model.EntrantStatus
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.text.style.TextAlign
 
 
 /**
@@ -96,8 +98,8 @@ fun LotteryWaitlistView(
 
     var gotEntries by remember { mutableStateOf(true) }
     val entries = remember(lotteryId) { mutableStateListOf<LotteryEntry>() }
-    val entrants = remember(lotteryId) { mutableStateListOf<String>() }
-    val entriesStatus = remember(lotteryId) { mutableStateListOf<String>() }
+    val entrants = remember(lotteryId) { mutableStateListOf<EntrantStatus>() }
+    //val entriesStatus = remember(lotteryId) { mutableStateListOf<String>() }
     var numEntries by remember(lotteryId) { mutableIntStateOf(0) }
     var numWinners by remember(lotteryId) { mutableIntStateOf(0) }
     var currentLottery by remember { mutableStateOf<Lottery?>(null) }
@@ -148,9 +150,11 @@ fun LotteryWaitlistView(
 
                         // If there were entries, put them into a list
                         if (userSnapshot != null && userSnapshot.exists()) {
-                            val currentEntrant = userSnapshot.toObject(UserProfile::class.java)!!
-                            entrants.add(currentEntrant.name)
-                            entriesStatus.add(entries[i].status.toString())
+                            val currentEntrant = userSnapshot.toObject(UserProfile::class.java)
+                            entrants.add(EntrantStatus(
+                                name = currentEntrant?.name ?: "Unknown",
+                                status = entries[i].status.toString())
+                            )
                         }
 
                     } catch (e: Exception) {
@@ -178,6 +182,25 @@ fun LotteryWaitlistView(
     var feedback by rememberSaveable { mutableStateOf("") }
     var notificationMessage by rememberSaveable { mutableStateOf("") }
     var statusOption by remember { mutableIntStateOf(0) }
+    val filteredEntrants = remember{ mutableStateListOf<EntrantStatus>() }
+
+    // Filter entrants based on chosen option from filter button
+    when (statusOption) {
+        1 -> {
+            filteredEntrants.clear()
+            val filterResult = entrants.filter { it.status == "WAITING" }
+            filteredEntrants.addAll(filterResult)
+        }
+        2 -> {
+            filteredEntrants.clear()
+            val filterResult = entrants.filter { it.status == "WITHDRAWN" }
+            filteredEntrants.addAll(filterResult)
+        }
+        else -> {
+            filteredEntrants.clear()
+            filteredEntrants.addAll(entrants)
+        }
+    }
 
 
     Scaffold(
@@ -329,8 +352,6 @@ fun LotteryWaitlistView(
                             fontSize = 16.sp
                         )
 
-                        // TO BE IMPLEMENTED
-                        /*
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surface,
@@ -352,21 +373,22 @@ fun LotteryWaitlistView(
                                 },
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
-                                modifier = Modifier.padding(5.dp)
+                                modifier = Modifier.padding(5.dp),
+                                textAlign = TextAlign.Center
                             )
                         }
 
-                         */
+
                     }
                 }
 
                 item { Spacer(modifier = Modifier.width(10.dp)) }
 
-                if (numEntries > 0) {
+                if (!filteredEntrants.isEmpty()) {
 
-                    itemsIndexed(entrants) { index, user ->
+                    items(filteredEntrants) { user ->
 
-                        val userInitials = getInitials(user)
+                        val userInitials = getInitials(user.name)
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -396,13 +418,13 @@ fun LotteryWaitlistView(
                                 Column() {
 
                                     Text(
-                                        user,
+                                        user.name,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp
                                     )
 
                                     Text(
-                                        entriesStatus[index],
+                                        user.status,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 13.sp,
                                         color = SubText,
@@ -421,7 +443,7 @@ fun LotteryWaitlistView(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                "No Entrants In Waitlist",
+                                "No Entrants Found",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 24.sp
                             )
