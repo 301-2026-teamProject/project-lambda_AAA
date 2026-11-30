@@ -61,6 +61,40 @@ class BookingFlowTest {
         return id
     }
 
+    @Test fun lotteryDatesMustFitEverySelectedCampsite() = runBlocking { withTimeout(45_000) {
+        val db = database()
+        val (_, campsites) = fixture(db)
+        val repository = LotteryRepository(db)
+        try {
+            val lottery = Lottery(campsites.map { it.cid }, "Availability lottery", bookingPeriod = stay(2, 12),
+                registrationPeriod = stay(-10, -1), numWinners = 1, id = UUID.randomUUID().toString())
+            val shortened = stay(4, 10)
+            val lakeRef = db.collection("campsites").document(campsites[1].cid)
+            lakeRef.update("availablePeriod", mapOf("start" to shortened.start.toString(),
+                "end" to shortened.end.toString())).await()
+            suspend fun save(update: Boolean): Pair<Boolean, String?> {
+                val result = CompletableDeferred<Pair<Boolean, String?>>()
+                val callback: (Boolean, String?) -> Unit = { ok, message -> result.complete(ok to message) }
+                if (update) repository.updateLottery(lottery, lottery.id, callback)
+                else repository.create(lottery, callback)
+                return result.await()
+            }
+
+            val rejectedCreate = save(false)
+            assertFalse(rejectedCreate.first)
+            assertTrue(rejectedCreate.second.orEmpty().contains("Lake"))
+            assertFalse(db.collection("lotteries").document(lottery.id).get().await().exists())
+
+            lakeRef.update("availablePeriod", mapOf("start" to stay(1, 15).start.toString(),
+                "end" to stay(1, 15).end.toString())).await()
+            assertTrue(save(false).first)
+            lottery.bookingPeriod = stay(2, 16)
+            assertFalse(save(true).first)
+            assertEquals(stay(2, 12).end.toString(),
+                db.collection("lotteries").document(lottery.id).get().await().getString("bookingPeriodEnd"))
+        } finally { repository.close() }
+    } }
+
     @Test fun bookingIsAtomicIdempotentAndVisibleInTrips() = runBlocking { withTimeout(45_000) {
         val db = database()
         val (lottery, campsites) = fixture(db)
