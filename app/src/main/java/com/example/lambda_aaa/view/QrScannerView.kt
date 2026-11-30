@@ -176,7 +176,9 @@ fun QrScreenView(
                                 unsuccessfulScan = false
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
                             shape = RectangleShape,
                             border = BorderStroke(width = 1.5.dp, color = Color(0xFF9BD3AE))
                         ) {Text("SCAN QR CODE")}

@@ -63,6 +63,7 @@ import com.google.firebase.firestore.firestore
 import kotlinx.coroutines.tasks.await
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -77,6 +78,9 @@ import com.example.lambda_aaa.ui.theme.AddGreen
 import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 import androidx.compose.material3.MaterialTheme
+import com.example.lambda_aaa.model.EntrantStatus
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.text.style.TextAlign
 
 
 /**
@@ -94,8 +98,8 @@ fun LotteryWaitlistView(
 
     var gotEntries by remember { mutableStateOf(true) }
     val entries = remember(lotteryId) { mutableStateListOf<LotteryEntry>() }
-    val entrants = remember(lotteryId) { mutableStateListOf<String>() }
-    val entriesStatus = remember(lotteryId) { mutableStateListOf<String>() }
+    val entrants = remember(lotteryId) { mutableStateListOf<EntrantStatus>() }
+    //val entriesStatus = remember(lotteryId) { mutableStateListOf<String>() }
     var numEntries by remember(lotteryId) { mutableIntStateOf(0) }
     var numWinners by remember(lotteryId) { mutableIntStateOf(0) }
     var currentLottery by remember { mutableStateOf<Lottery?>(null) }
@@ -114,6 +118,8 @@ fun LotteryWaitlistView(
                 if (lottery != null) {
                     DrawController().auto(lottery) { _, _ -> }
                 }
+
+
             } else {
                 Log.e("Lottery Error", "Could not load lottery: $msg")
             }
@@ -144,9 +150,11 @@ fun LotteryWaitlistView(
 
                         // If there were entries, put them into a list
                         if (userSnapshot != null && userSnapshot.exists()) {
-                            val currentEntrant = userSnapshot.toObject(UserProfile::class.java)!!
-                            entrants.add(currentEntrant.name)
-                            entriesStatus.add(entries[i].status.toString())
+                            val currentEntrant = userSnapshot.toObject(UserProfile::class.java)
+                            entrants.add(EntrantStatus(
+                                name = currentEntrant?.name ?: "Unknown",
+                                status = entries[i].status.toString())
+                            )
                         }
 
                     } catch (e: Exception) {
@@ -173,6 +181,27 @@ fun LotteryWaitlistView(
     var sendError by rememberSaveable { mutableStateOf("") }
     var feedback by rememberSaveable { mutableStateOf("") }
     var notificationMessage by rememberSaveable { mutableStateOf("") }
+    var statusOption by remember { mutableIntStateOf(0) }
+    val filteredEntrants = remember{ mutableStateListOf<EntrantStatus>() }
+
+    // Filter entrants based on chosen option from filter button
+    when (statusOption) {
+        1 -> {
+            filteredEntrants.clear()
+            val filterResult = entrants.filter { it.status == "WAITING" }
+            filteredEntrants.addAll(filterResult)
+        }
+        2 -> {
+            filteredEntrants.clear()
+            val filterResult = entrants.filter { it.status == "WITHDRAWN" }
+            filteredEntrants.addAll(filterResult)
+        }
+        else -> {
+            filteredEntrants.clear()
+            filteredEntrants.addAll(entrants)
+        }
+    }
+
 
     Scaffold(
         containerColor = Background,
@@ -213,7 +242,7 @@ fun LotteryWaitlistView(
                 }
 
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(300.dp),
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Text(
@@ -223,21 +252,6 @@ fun LotteryWaitlistView(
                     )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, BorderColor),
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.MoreHoriz,
-                            contentDescription = "Triple Dots",
-                            tint = HeaderColor,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
             }
 
             LazyColumn(
@@ -256,7 +270,10 @@ fun LotteryWaitlistView(
                     ) {
                         Column {
                             Text(
-                                text = "REGISTRATION ENDED",
+                                text = if (currentLottery?.isRegistrationOpen() ?: false) "REGISTRATION IS OPEN"
+                                else if (currentLottery?.isRegistrationEnded() ?: false) "REGISTRATION HAS ENDED"
+                                else "REGISTRATION IS CLOSED",
+
                                 fontSize = 13.sp,
                                 color = SubText,
                                 fontWeight = FontWeight.Medium
@@ -296,21 +313,28 @@ fun LotteryWaitlistView(
                             shape = RoundedCornerShape(14.dp),
                             color = AddGreen,
                             border = BorderStroke(1.dp, BorderColor),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Button(
-                                onClick = {
-                                    currentLottery?.let { lottery ->
-                                        DrawController().draw(lottery) { success, msg ->
-                                            Toast.makeText(context, msg ?: (if (success) "Draw completed." else "Draw failed."), Toast.LENGTH_SHORT).show()
-                                        }
+                            modifier = Modifier.fillMaxWidth().height(45.dp)
+                                .clickable {
+                                currentLottery?.let { lottery ->
+                                    DrawController().draw(lottery) { success, msg ->
+                                        Toast.makeText(context, msg ?: (if (success) "Draw completed." else "Draw failed."), Toast.LENGTH_SHORT).show()
                                     }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                }
+                            },
+                        ) {
+
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Draw winners",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.surface
                                 )
-                            ) { Text("Draw winners") }
+                            }
+
                         }
                     }
                 }
@@ -332,67 +356,102 @@ fun LotteryWaitlistView(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, BorderColor),
-                            modifier = Modifier.fillMaxWidth(0.28f),
+                            modifier = Modifier.fillMaxWidth(0.28f)
+                                .clickable {
+                                    statusOption += 1
+
+                                    if (statusOption > 2) {
+                                        statusOption = 0
+                                    }
+                                },
                         ) {
                             Text(
-                                "All statuses",
+                                text = when (statusOption) {
+                                    0 -> "All statuses"
+                                    1 -> "Waiting"
+                                    else -> "Withdrawn"
+                                },
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
-                                modifier = Modifier.padding(5.dp)
+                                modifier = Modifier.padding(5.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.width(10.dp)) }
+
+                if (!filteredEntrants.isEmpty()) {
+
+                    items(filteredEntrants) { user ->
+
+                        val userInitials = getInitials(user.name)
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, BorderColor),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.background(
+                                        color = FilterSelectColor,
+                                        shape = CircleShape
+                                    )
+                                ) {
+                                    Text(
+                                        userInitials,
+                                        fontSize = 16.sp,
+                                        modifier = Modifier.padding(5.dp)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Column() {
+
+                                    Text(
+                                        user.name,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
+                                    )
+
+                                    Text(
+                                        user.status,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        color = SubText,
+                                    )
+
+                                }
+                            }
+
+                        }
+                    }
+                } else {
+                    item {
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                "No Entrants Found",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 24.sp
                             )
                         }
                     }
+
                 }
 
-                itemsIndexed(entrants) { index, user ->
-
-                    val userInitials = getInitials(user)
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, BorderColor),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier.background(
-                                    color = FilterSelectColor,
-                                    shape = CircleShape
-                                )
-                            ) {
-                                Text(
-                                    userInitials,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.padding(5.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Column() {
-
-                                Text(
-                                    user,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-
-                                Text(
-                                    entriesStatus[index],
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = SubText,
-                                )
-
-                            }
-                        }
-
-                    }
-                }
 
 
                 if (feedback.isNotEmpty()) item { Text(feedback) }
@@ -406,8 +465,8 @@ fun LotteryWaitlistView(
                         Button(
                             onClick = { showNotifyDialog = true },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent,
-                                contentColor = Color.Black
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             )
                         ) {
                             Icon(

@@ -81,6 +81,11 @@ class Lottery(
         val period = registrationPeriod ?: return false
         return !today.isBefore(period.start) && !today.isAfter(period.end)
     }
+
+    fun isRegistrationEnded(today: LocalDate = LocalDate.now()): Boolean {
+        val period = registrationPeriod ?: return false
+        return today.isAfter(period.end)
+    }
 }
 
 /**
