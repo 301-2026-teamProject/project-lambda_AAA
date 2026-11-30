@@ -13,11 +13,13 @@ class CreateLotteryScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val campsites = listOf(Campsite(cid = "c1", name = "Pine Ridge"))
+    private val campsites = listOf(Campsite(cid = "c1", name = "Pine Ridge", ownerId = "test-owner"))
 
     @Before
     fun setUp() {
-        composeRule.setContent { CreateLotteryScreen(campsites, onClose = {}) }
+        composeRule.setContent {
+            CreateLotteryScreen(ownerId = "test-owner", campsites = campsites, onClose = {})
+        }
     }
 
     @Test
@@ -52,8 +54,14 @@ class CreateLotteryScreenTest {
 
     @Test
     fun campsiteDropdown_selectsCampsite() {
-        composeRule.onNodeWithText("Campsite").performClick()
-        composeRule.onNodeWithText("Pine Ridge").performClick()
-        composeRule.onNodeWithText("Pine Ridge").assertIsDisplayed()
+        composeRule.onNodeWithTag("Campsites").performClick()
+        composeRule.waitForIdle()
+
+        // Only the "Pine Ridge" inside the open menu
+        composeRule
+            .onNode(hasText("Pine Ridge") and hasAnyAncestor(isPopup()))
+            .performClick()
+
+        composeRule.onNodeWithTag("Campsites").assertTextContains("Pine Ridge")
     }
 }

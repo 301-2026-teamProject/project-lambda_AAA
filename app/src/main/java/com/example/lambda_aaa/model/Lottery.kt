@@ -130,6 +130,7 @@ data class LotteryForm(
         if (!bookStart.isBefore(bookEnd)) return null
         if (!regEnd.isBefore(bookStart)) return null
         if (capacity in 1..winners) return null
+        if (campsiteIDs == emptyList<String>()) return null
 
         return Lottery(
             campsiteIDs = campsiteIDs,

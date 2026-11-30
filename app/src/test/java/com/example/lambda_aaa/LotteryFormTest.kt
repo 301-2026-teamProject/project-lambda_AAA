@@ -9,7 +9,7 @@ import junit.framework.TestCase.assertNull
 
 class LotteryFormTest {
     private fun validForm() = LotteryForm(
-        campsiteID = "c1",
+        campsiteIDs = listOf("c1"),
         name = "May weekend lottery",
         regStart = LocalDate.of(2027, 5, 1),
         regEnd = LocalDate.of(2027, 5, 7),
@@ -24,7 +24,7 @@ class LotteryFormTest {
         val lottery = validForm().toLotteryOrNull()
         assertNotNull(lottery)
         lottery!!
-        assertEquals("c1", lottery.campsiteID)
+        assertEquals("c1", lottery.campsiteIDs[0])
         assertEquals("May weekend lottery", lottery.name)
         assertEquals(5, lottery.numWinners)
         assertEquals(50, lottery.waitlistCapacity)
@@ -36,13 +36,13 @@ class LotteryFormTest {
 
     // Missing campsite / name
     @Test fun missingCampsite_rejected() =
-        assertNull(validForm().copy(campsiteID = null).toLotteryOrNull())
+        assertNull(validForm().copy(campsiteIDs= emptyList<String>()).toLotteryOrNull())
 
     @Test fun blankName_rejected() =
         assertNull(validForm().copy(name = "   ").toLotteryOrNull())
 
     @Test fun missingCampsiteAndName_rejected() =
-        assertNull(validForm().copy(campsiteID = null, name = "").toLotteryOrNull())
+        assertNull(validForm().copy(campsiteIDs= emptyList<String>(), name = "").toLotteryOrNull())
 
     // Winners vs capacity
     @Test fun winnersEqualToCapacity_rejected() =

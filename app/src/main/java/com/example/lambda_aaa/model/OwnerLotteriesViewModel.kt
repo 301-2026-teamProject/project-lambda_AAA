@@ -27,14 +27,20 @@ class OwnerLotteriesViewModel(
 
         campsiteRepo.getOwnerCampsites(ownerId) { campsitesOk, owned, campsitesMsg ->
             if (!campsitesOk) {
-                uiState = uiState.copy(isLoading = false, error = campsitesMsg ?: "Couldn't load campsites")
+                uiState = uiState.copy(
+                    isLoading = false,
+                    error = campsitesMsg ?: "Couldn't load campsites"
+                )
                 return@getOwnerCampsites
             }
             val campsiteById = owned.associateBy { it.cid }
 
             lotteryRepo.getAllLotteries { lotteriesOk, all, lotteriesMsg ->
                 if (!lotteriesOk) {
-                    uiState = uiState.copy(isLoading = false, error = lotteriesMsg ?: "Couldn't load lotteries")
+                    uiState = uiState.copy(
+                        isLoading = false,
+                        error = lotteriesMsg ?: "Couldn't load lotteries"
+                    )
                     return@getAllLotteries
                 }
                 val mine = all.filter { lottery ->
@@ -43,7 +49,8 @@ class OwnerLotteriesViewModel(
                 }
 
                 // Names for campsites that aren't yours (collaborators')
-                val missingIds = mine.flatMap { it.campsiteIDs }.distinct().filterNot { it in campsiteById }
+                val missingIds =
+                    mine.flatMap { it.campsiteIDs }.distinct().filterNot { it in campsiteById }
 
                 campsiteRepo.getCampsites(missingIds) { extra ->
                     val lookup = campsiteById + extra
@@ -58,31 +65,14 @@ class OwnerLotteriesViewModel(
                         }
                         .sortedBy { it.lottery.name.lowercase() }
 
-                    uiState = OwnerLotteriesUiState(isLoading = false, lotteries = items, ownedCampsites = owned)
+                    uiState = OwnerLotteriesUiState(
+                        isLoading = false,
+                        lotteries = items,
+                        ownedCampsites = owned
+                    )
                 }
-
-                val items = all
-                    .filter { lottery ->
-                        lottery.campsiteIDs.isNotEmpty() &&
-                                lottery.campsiteIDs.all { it in campsiteById }
-                    }
-                    .map { lottery ->
-                        LotteryItem(
-                            lottery = lottery,
-                            campsiteNames = lottery.campsiteIDs
-                                .mapNotNull { campsiteById[it]?.name }
-                                .joinToString(", ")
-                        )
-                    }
-                    .sortedBy { it.lottery.name.lowercase() }
-
-                uiState = OwnerLotteriesUiState(
-                    isLoading = false,
-                    lotteries = items,
-                    ownedCampsites = owned
-                )
             }
-        }
 
+        }
     }
 }
