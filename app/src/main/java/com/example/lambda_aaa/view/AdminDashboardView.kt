@@ -119,14 +119,14 @@ fun AdminDashboardView (
             ) {
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    number = "Placeholder",
+                    number =  repo.fetchImageNum().toString(),
                     label = "Images"
                 )
 
                 StatCard(
                     modifier = Modifier.weight(1f),
-                    number = "Placeholder",
-                    label = "Flagged items"
+                    number = repo.fetchBanProfileNum().toString(),
+                    label = "Banned Users"
                 )
             }
 

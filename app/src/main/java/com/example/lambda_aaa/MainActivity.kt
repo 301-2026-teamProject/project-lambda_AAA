@@ -218,7 +218,7 @@ fun CampsiteReservationApp(
         Log.d("Check my uid", "Your uid is: ${currentUser.uid}")
 
         var selectedMenu = if (currentUser.roles.contains(Role.ADMIN)) AdminTabs else if (currentUser.roles.contains(Role.OWNER)) OwnerTabs else EntrantTabs
-        val profileController = ProfileController(currentUser)
+        var profileController = ProfileController(currentUser)
         var selectedTab by remember { mutableStateOf(selectedMenu.first().id) }
         val waitlistRoute = "OwnerLotteryWaitlist/{lotteryId}"
         val lotteryArg = navArgument("lotteryId"){
@@ -275,7 +275,9 @@ fun CampsiteReservationApp(
                     ) }
                 composable("EntrantLottery") { EntrantLotteryView() }
                 composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
-                composable("Profile") { EntrantProfileView(navController, profileController) }
+                composable("Profile") {
+                    EntrantProfileView(navController, profileController)
+                }
                 composable("EntrantNotifications") {
                     NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() })
                 }
@@ -364,7 +366,10 @@ fun CampsiteReservationApp(
 
                 composable("AdminDashboard") { AdminDashboardView(navController,
                     repo = searchRepo,
-                    onOpenCard = { navController.navigate("ModerationView_${Uri.encode(it)}") },
+                    onOpenCard = {
+                        searchRepo.refresh()
+                        navController.navigate("ModerationView_${Uri.encode(it)}")
+                    },
                     roles = currentUser.roles,
                     onSwitchRole = { role ->
                         selectedMenu = when (role) {
@@ -395,6 +400,11 @@ fun CampsiteReservationApp(
                         onClickAdminRating = { navController.navigate("AdminRatingView_${Uri.encode(id)}") },
                         onBack = {
                             searchRepo.refresh()
+                            userRepo.getProfile(currentUser.uid) { boolCheck, profile, _ ->
+                                if (boolCheck) { currentUser = profile!! }
+                                Log.d("agh", "yay")
+                            }
+                            profileController = ProfileController(currentUser)
                             navController.navigate("ModerationView_${Uri.encode(type)}")
                     })
                 }

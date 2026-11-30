@@ -28,7 +28,7 @@ class ProfileController (private val user: UserProfile) {
         return user.phone
     }
 
-    fun getUserPhoto() : String {
+    fun getUserPhoto() : String? {
         return user.profilePhotoUrl
     }
 
@@ -57,7 +57,7 @@ class ProfileController (private val user: UserProfile) {
         newName: String = user.name,
         newEmail: String = user.email,
         newPhone: String = user.phone,
-        newPhoto: String = user.profilePhotoUrl
+        newPhoto: String? = user.profilePhotoUrl
     ) {
 
         user.updateName(newName)

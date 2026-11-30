@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import com.google.firebase.firestore.ListenerRegistration
 import androidx.compose.runtime.mutableStateListOf
+import com.example.lambda_aaa.view.AdminCampsiteCard
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.DocumentSnapshot
@@ -212,5 +213,40 @@ class CampsiteRepository {
             .delete()
             .addOnSuccessListener { onResult(true, null) }
             .addOnFailureListener { e -> onResult(false, e.message) }
+    }
+
+    fun campsiteImageNum(
+        inputID: String
+    ): Int {
+        val distinctImages  = _campsites.count { it.imageUrl.toString() == inputID }
+        return distinctImages
+    }
+
+    fun getImages(): List<String> {
+        if (_campsites.isNotEmpty()) {
+            val imageList: List<String> = _campsites.mapNotNull { it.imageUrl?.takeIf(String::isNotBlank) }.distinct()
+            return imageList
+        } else {
+            return emptyList()
+        }
+    }
+
+    fun removeImages(
+        inputID: String,
+        onSave: (Boolean, String) -> Unit = {_,_ ->}
+    ) {
+        _campsites.forEach { campsite ->
+            if (campsite.imageUrl == inputID) {
+                campsite.imageUrl = null
+                updateCampsite(campsite) { success, msg ->
+                    if (success) {
+                        onSave(true, "Changes applied!")
+                    } else {
+                        onSave(false, "Failed to apply changes: $msg")
+                    }
+                }
+            }
+        }
+
     }
 }

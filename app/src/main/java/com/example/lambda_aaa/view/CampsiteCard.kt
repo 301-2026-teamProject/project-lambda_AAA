@@ -129,8 +129,22 @@ internal fun occupancyText(campsite: Campsite): String =
 internal fun ProfileImage(profile: UserProfile, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.campsite_placeholder)
     AsyncImage(
-        model = profile.profilePhotoUrl.takeIf { it.isNotBlank() },
+        model = profile.profilePhotoUrl?.takeIf { it.isNotBlank() },
         contentDescription = stringResource(R.string.campsite_photo, profile.name),
+        placeholder = fallback,
+        fallback = fallback,
+        error = fallback,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ImageCard(url: String, modifier: Modifier = Modifier) {
+    val fallback = painterResource(R.drawable.no_image)
+    AsyncImage(
+        model = url.takeIf { it.isNotBlank() },
+        contentDescription = stringResource(R.string.campsite_photo),
         placeholder = fallback,
         fallback = fallback,
         error = fallback,

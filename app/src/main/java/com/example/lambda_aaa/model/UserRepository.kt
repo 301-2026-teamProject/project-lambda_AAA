@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
@@ -109,6 +108,41 @@ class UserRepository {
             .addOnFailureListener { e ->
                 onResult(false, null, e.message)
             }
+    }
+
+    fun profileImageNum(
+        inputID: String
+    ): Int {
+        val distinctImages  = _profiles.count { it.profilePhotoUrl.toString() == inputID }
+        return distinctImages
+    }
+
+    fun getImages(): List<String> {
+        if (_profiles.isNotEmpty()) {
+            val imageList: List<String> = _profiles.mapNotNull { it.profilePhotoUrl?.takeIf(String::isNotBlank) }.distinct()
+            return imageList
+        } else {
+            return emptyList()
+        }
+    }
+
+    fun removeImages(
+        inputID: String,
+        onSave: (Boolean, String) -> Unit = {_,_ ->}
+    ) {
+        _profiles.forEach { profile ->
+            if (profile.profilePhotoUrl == inputID) {
+                profile.profilePhotoUrl = null
+                updateProfile(profile, profile.uid) { success, msg ->
+                    if (success) {
+                        onSave(true, "Changes applied!")
+                    } else {
+                        onSave(false, "Failed to apply changes: $msg")
+                    }
+                }
+            }
+        }
+
     }
 
     /**
