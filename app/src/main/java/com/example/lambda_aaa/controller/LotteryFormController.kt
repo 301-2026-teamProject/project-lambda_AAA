@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Checkbox
+import androidx.compose.ui.platform.testTag
 
 // CampsiteDropdown creates a dropdown menu of the provided campsite list
 // CapacityCheck displays a box that changes color depending on the relation between numWinners and
@@ -57,6 +58,7 @@ fun <T> MultiSelectDropdown(
             modifier = modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                 .fillMaxWidth()
+                .testTag(label)
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (options.isEmpty()) {

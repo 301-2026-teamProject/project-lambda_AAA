@@ -24,6 +24,15 @@ import com.example.lambda_aaa.ui.theme.HeaderColor
 import com.example.lambda_aaa.ui.theme.SubText
 import kotlin.math.round
 
+/**
+ * Displays a composable card that displays necessary Campsite details, and can be clicked on for effect.
+ *
+ * @param campsite the particular campsite whose data is shown.
+ * @param onClick a callback that works when this is clicked.
+ * @param modifier used to adjust screen placement.
+ *
+ * @return nothing
+ */
 @Composable
 fun CampsiteCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
@@ -50,6 +59,16 @@ fun CampsiteCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier = M
     }
 }
 
+/**
+ * Displays a composable card that displays necessary Campsite details, and can be clicked on for effect.
+ *
+ * @param campsite the particular campsite whose data is shown.
+ * @param ownerName the name of the Owner of the campsite, used to aid in Admin judgment.
+ * @param onClick a callback that works when this is clicked.
+ * @param modifier used to adjust screen placement.
+ *
+ * @return nothing
+ */
 @Composable
 fun AdminCampsiteCard(campsite: Campsite, ownerName: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
@@ -80,6 +99,15 @@ fun AdminCampsiteCard(campsite: Campsite, ownerName: String?, onClick: () -> Uni
     }
 }
 
+/**
+ * Displays a composable card that displays necessary Profile details, and can be clicked on for effect.
+ *
+ * @param profile the particular profile whose data is shown.
+ * @param onClick a callback that works when this is clicked.
+ * @param modifier used to adjust screen placement.
+ *
+ * @return nothing
+ */
 @Composable
 fun AdminProfileCard(profile: UserProfile, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
@@ -105,6 +133,14 @@ fun AdminProfileCard(profile: UserProfile, onClick: () -> Unit, modifier: Modifi
     }
 }
 
+/**
+ * Displays an image that is linked to a Campsite.
+ *
+ * @param campsite the particular campsite whose data is shown.
+ * @param modifier used to adjust screen placement.
+ *
+ * @return nothing
+ */
 @Composable
 internal fun CampsiteImage(campsite: Campsite, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.campsite_placeholder)
@@ -119,17 +155,39 @@ internal fun CampsiteImage(campsite: Campsite, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Displays the average rating for a particular campsite.
+ *
+ * @param campsite the particular campsite whose data is shown.
+ *
+ * @return nothing
+ */
 @Composable
 internal fun ratingText(campsite: Campsite): String =
     if (campsite.ratingCount > 0) "${round(campsite.ratingAverage * 10) / 10}/5"
     else stringResource(R.string.campsite_unrated)
 
+/**
+ * Displays the maximum occupancy for a particular Campsite.
+ *
+ * @param campsite the particular campsite whose data is shown.
+ *
+ * @return nothing
+ */
 @Composable
 internal fun occupancyText(campsite: Campsite): String =
     if (campsite.maxOccupancy > 0)
         pluralStringResource(R.plurals.campsite_occupancy, campsite.maxOccupancy, campsite.maxOccupancy)
     else stringResource(R.string.occupancy_unavailable)
 
+/**
+ * Displays an image that is linked to a Profile.
+ *
+ * @param profile the particular profile whose data is shown.
+ * @param modifier used to adjust screen placement.
+ *
+ * @return nothing
+ */
 @Composable
 internal fun ProfileImage(profile: UserProfile, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.campsite_placeholder)
@@ -144,6 +202,14 @@ internal fun ProfileImage(profile: UserProfile, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Displays an image based on a given url.
+ *
+ * @param url the url for some image.
+ * @param modifier used to adjust screen placement.
+ *
+ * @return nothing
+ */
 @Composable
 internal fun ImageCard(url: String, modifier: Modifier = Modifier) {
     val fallback = painterResource(R.drawable.no_image)

@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.lambda_aaa.controller.CampsiteManagementController
 import com.example.lambda_aaa.controller.ProfileController
@@ -26,7 +25,6 @@ import com.example.lambda_aaa.ui.theme.Background
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmationView(
-    navController: NavController,
     inputType: String,
     inputID: String,
     campsiteRepo: CampsiteRepository,

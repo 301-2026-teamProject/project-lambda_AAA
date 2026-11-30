@@ -1,6 +1,5 @@
 package com.example.lambda_aaa.view
 
-import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,28 +38,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import com.example.lambda_aaa.controller.SearchController
 import com.example.lambda_aaa.model.UserProfile
 import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
 import com.example.lambda_aaa.ui.theme.HeaderColor
 import com.example.lambda_aaa.ui.theme.SubText
-import com.example.lambda_aaa.ui.theme.AddGreen
-import com.example.lambda_aaa.ui.theme.FilterSelectColor
 import com.example.lambda_aaa.ui.theme.SelectColor
 import androidx.compose.material3.MaterialTheme
 
 
+/**
+ * Provides the Admin methods to search for and select a Campsite/Profile/Image.
+ *
+ * @param repo used to look up entries in the Campsite/Profile/Image Repositories.
+ * @param browseStartOption used to dictate which database collection the Admin will search through.
+ * @param selfID the ID of the viewing Admin, used to check if a database entry is linked to the viewing Admin
+ * @param onBack callback used when the user selected the 'back' button
+ * @param onCardClick a callback to describe what happens when a Campsite/Profile/Image selector is clicked.
+ * @return nothing
+ */
 @Composable
 fun ModerationView (
-    navController: NavController,
     repo: SearchController,
     browseStartOption: String = "Campsite",
     selfID: String = "",
@@ -419,6 +423,16 @@ private fun TrailDrawSearchBar(
     }
 }
 
+
+/**
+ * Container a filter that the user can select.
+ *
+ * @param text the title of the filter
+ * @param selected checks whether this filter is selected or not
+ * @param onClick callback used when this filter is selected
+ *
+ * @return nothing
+ */
 @Composable
 private fun FilterCard(
     text: String,

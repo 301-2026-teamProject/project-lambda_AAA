@@ -1,6 +1,5 @@
 package com.example.lambda_aaa.controller
 
-import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +28,11 @@ class SearchController(
 
     init { refresh() }
 
+    /**
+     * Refreshes the used repositories (pulls them from the database again).
+     *
+     * @return nothing
+     */
     fun refresh() {
 
         images = emptyList()
@@ -41,6 +45,11 @@ class SearchController(
         filteredProfiles = profiles
     }
 
+    /**
+     * Collects all the campsites from its repository and stores it in a local variable.
+     *
+     * @return nothing
+     */
     fun fetchCampsites() {
         /* also get lottery of this campsite */
         campsiteRepository.refresh()
@@ -55,10 +64,20 @@ class SearchController(
         }
     }
 
+    /**
+     * Prints the number of stored campsites.
+     *
+     * @return nothing
+     */
     fun fetchCampsiteNum(): Int {
         return campsites.size
     }
 
+    /**
+     * Collects all the profiles from its repository and stores it in a local variable.
+     *
+     * @return nothing
+     */
     fun fetchProfiles() {
         userRepository.refresh()
         userRepository.getAllProfiles { success, profiles, msg ->
@@ -72,10 +91,20 @@ class SearchController(
         }
     }
 
+    /**
+     * Prints the number of stored profiles.
+     *
+     * @return nothing
+     */
     fun fetchProfileNum(): Int {
         return profiles.size
     }
 
+    /**
+     * Prints the number of stored profiles that are banned.
+     *
+     * @return nothing
+     */
     fun fetchBanProfileNum(): Int {
         val bannedProfiles = profiles.filter { profile ->
             val banFilter = (profile.banCheck != null)
@@ -84,10 +113,26 @@ class SearchController(
         return bannedProfiles.size
     }
 
+    /**
+     * Prints the number of stored images.
+     *
+     * @return nothing
+     */
     fun fetchImageNum(): Int {
         return images.size
     }
 
+    /**
+     * Filters the campsites shown based on various criteria.
+     *
+     * @param searchQuery filters the campsites based on if the query matches the campsite name.
+     * @param selectedLocation filters the campsites based on if the query matches the campsite location.
+     * @param selectedGuestCount filters the campsites based on if the query matches the campsite guest count.
+     * @param startDate filters the campsites based on if the query matches the campsite start date.
+     * @param endDate filters the campsites based on if the query matches the campsite end date.
+     *
+     * @return nothing
+     */
     fun filterCampsite(
         searchQuery: String = "",
         selectedLocation: String?,
@@ -105,6 +150,14 @@ class SearchController(
         }
     }
 
+    /**
+     * Filters the profiles shown based on various criteria.
+     *
+     * @param searchQuery filters the profiles based on if the query matches the profiles name.
+     * @param banCheck filters the profiles based on their ban status.
+     *
+     * @return nothing
+     */
     fun filterProfiles(
         searchQuery: String = "",
         banCheck: Boolean = false
@@ -117,6 +170,13 @@ class SearchController(
         }
     }
 
+    /**
+     * Filters the images shown based on various criteria.
+     *
+     * @param searchQuery filters the profiles based on if the query is inside the image URL.
+     *
+     * @return nothing
+     */
     fun filterImages(
         searchQuery: String = "",
     ) {

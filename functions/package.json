@@ -1,0 +1,11 @@
+{
+  "name": "campsite-lottery-functions",
+  "private": true,
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": { "test": "node --test", "test:emulator": "node --test test/draw-emulator.test.js" },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}
