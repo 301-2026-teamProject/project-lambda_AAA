@@ -1,5 +1,6 @@
 package com.example.lambda_aaa.view
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ fun OwnerCampsiteReservationsView(
     onBack: () -> Unit,
     viewModel: OwnerCampsiteReservationsViewModel = viewModel()
 ) {
+    Log.d("testing", "owner id is ${ownerId}, campsite id is $campsiteId")
     val state = viewModel.uiState
     var toReject by remember { mutableStateOf<ReservationItem?>(null) }
 
@@ -86,7 +88,6 @@ fun OwnerCampsiteReservationsView(
             }
             state.error != null -> {
                 Text(state.error, color = MaterialTheme.colorScheme.error)
-                println("here is my print statement " + state.error)
             }
             state.selectedView == ReservationView.BOOKED -> BookedDatesCalendar(
                 month = state.displayedMonth,
@@ -112,6 +113,24 @@ fun OwnerCampsiteReservationsView(
                 }
             }
         }
+    toReject?.let { item ->
+        AlertDialog(
+            onDismissRequest = { toReject = null },
+            title = { Text("Reject reservation?") },
+            text = {
+                Text("${item.entrantName}'s reservation will be rejected. This can't be undone.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.reject(item.reservation)
+                    toReject = null
+                }) { Text("Reject", color = RejectRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { toReject = null }) { Text("Cancel") }
+            }
+        )
+    }
     }
 
 private val SelectorBackground = Color(0xFFE1ECE2)  // darker, greener version of 0xFFF8FAF7
