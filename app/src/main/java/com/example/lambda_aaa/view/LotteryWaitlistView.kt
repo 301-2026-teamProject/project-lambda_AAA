@@ -88,6 +88,8 @@ import androidx.compose.ui.text.style.TextAlign
  *
  * @param lotteryWaitlistNavController the controller that handles navigation into and out of
  * LotteryWaitlistView
+ * @param lotteryId the ID of the lottery the waitlist will be shown for
+ * @param ownerId the ID of the campsite owner that made the lottery
  */
 @Composable
 fun LotteryWaitlistView(

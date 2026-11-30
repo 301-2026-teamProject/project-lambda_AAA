@@ -1,3 +1,7 @@
+/**
+ * A helper class for LotteryWaitlistView to link Entrants and their Status into one
+ */
+
 package com.example.lambda_aaa.model
 
 /**
@@ -8,4 +12,4 @@ package com.example.lambda_aaa.model
  * @param name the name of the entrant
  * @param status the status of the entrant
  */
-class EntrantStatus(val name: String = "Default", val status: String = "WAITING")
+class EntrantStatus(val name: String = "Default Name", val status: String = "WAITING")

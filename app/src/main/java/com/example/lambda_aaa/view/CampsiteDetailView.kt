@@ -36,10 +36,12 @@ import com.example.lambda_aaa.model.Lottery
 import com.example.lambda_aaa.model.QrCodeGenerator
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
@@ -212,17 +214,23 @@ internal fun CampsiteDetailContent(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = AddGreen,
+                        color = MaterialTheme.colorScheme.primary,
                         border = BorderStroke(1.dp, BorderColor),
                         modifier = Modifier.fillMaxWidth()
+                            .height(45.dp)
+                            .clickable {onRate(campsite.cid)}
                     ) {
-                        Button(
-                            onClick = { onRate(campsite.cid) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onSurface
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Rate Campsite",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.surface
                             )
-                        ) { Text("Rate Campsite") }
+                        }
                     }
                 }
 
@@ -245,7 +253,7 @@ internal fun CampsiteDetailContent(
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = HeaderColor),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.surface),
                     ) {
                         Icon(Icons.Default.LocationOn, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -413,7 +421,7 @@ internal fun LotteryJoinAction(state: LotteryJoinState, onJoin: () -> Unit, onRe
     Button(onClick = if (state.phase == LotteryJoinPhase.JOINED) onLeave else onJoin,
         enabled = state.phase == LotteryJoinPhase.READY || state.phase == LotteryJoinPhase.JOINED,
         modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(label))
+        Text(stringResource(label), color = MaterialTheme.colorScheme.surface)
     }
     state.message?.let { Text(it) }
     if (state.phase == LotteryJoinPhase.ERROR || state.phase == LotteryJoinPhase.FULL) {

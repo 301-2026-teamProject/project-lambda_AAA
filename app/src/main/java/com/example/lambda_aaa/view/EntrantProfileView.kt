@@ -144,7 +144,7 @@ fun EntrantProfileView(
                                     changeImage = !changeImage
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.surface),
+                                    containerColor = AddGreen, contentColor = MaterialTheme.colorScheme.surface),
                                 shape = RectangleShape
                             ) {Text("Change Image")}
 
@@ -200,7 +200,7 @@ fun EntrantProfileView(
                                     notify = !notify
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
+                                    containerColor = AddGreen, contentColor = MaterialTheme.colorScheme.surface),
                                 shape = RectangleShape
                             ) { Text("ON") }
                         }
@@ -211,7 +211,7 @@ fun EntrantProfileView(
                                     notify = !notify
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
+                                    containerColor = AddGreen, contentColor = MaterialTheme.colorScheme.onSurface),
                                 shape = RectangleShape
                             ) { Text("OFF") }
                         }
@@ -230,7 +230,9 @@ fun EntrantProfileView(
                         Spacer(modifier = Modifier.height(5.dp))
 
                         Text(
-                            "This is the app's policies and guidelines.",
+                            "(1) Be respectful of each other inside messages. There is a zero tolerance policy for sexism, racism or any kind of harassment towards other users.\n" +
+                                    "\n(2) Posted images, profile names and emails must also abide by (1) and users caught violating are penalized similarly.\n" +
+                                    "\n(3) We wish you the best camping experience!",
                             modifier = Modifier
                         )
 
@@ -249,7 +251,7 @@ fun EntrantProfileView(
                                 profileControl.updateProfile(name, email, phoneNumber)
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
+                                containerColor = AddGreen, contentColor = MaterialTheme.colorScheme.surface),
                             shape = RectangleShape
                         ) { Text("SAVE PROFILE") }
 
@@ -271,7 +273,7 @@ fun EntrantProfileView(
                             entrantProfileNavController.popBackStack()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onSurface),
+                            containerColor = AddGreen, contentColor = MaterialTheme.colorScheme.surface),
                         shape = RectangleShape
                     ) {Text("Back")}
 
