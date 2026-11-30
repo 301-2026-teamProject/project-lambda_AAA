@@ -12,7 +12,7 @@ class CampsiteDetailControllerTest {
     private val date = LocalDate.of(2026, 11, 3)
     private val campsite = Campsite(cid = "pine", name = "Pine Ridge")
     private fun lottery(start: LocalDate = date.minusDays(1), end: LocalDate = date.plusDays(1)) =
-        Lottery(campsite.cid, name = "", DateRange(date.plusDays(10), date.plusDays(12)), DateRange(start, end), 3, waitlistCapacity = 30, "lottery-real-id")
+        Lottery(listOf(campsite.cid), name = "", bookingPeriod = DateRange(date.plusDays(10), date.plusDays(12)), registrationPeriod = DateRange(start, end), numWinners = 3, waitlistCapacity = 30, id = "lottery-real-id")
 
     private inner class Fake : CampsiteDetailDataSource {
         var available = listOf(lottery())
@@ -29,6 +29,7 @@ class CampsiteDetailControllerTest {
         var completion: ((Boolean, String?) -> Unit)? = null
         override fun getCampsite(cid: String, result: (Boolean, Campsite?, String?) -> Unit) = result(true, if (missingCampsite) null else campsite, null)
         override fun getLotteries(campsite: Campsite, result: (Boolean, List<Lottery>, String?) -> Unit) = result(!failLotteries, available, null)
+        override fun getRatings(cid: String, result: (Boolean, List<Rating>, String?) -> Unit) = result(true, emptyList(), null)
         override fun getEntrantId(result: (Boolean, String?, String?) -> Unit) = result(!failIdentity, if (failIdentity) null else "saved-user-id", null)
         override fun getEntry(lotteryId: String, uid: String, result: (Boolean, LotteryEntry?, String?) -> Unit) = result(!failEntry, entry, null)
         override fun join(lotteryId: String, uid: String, result: (Boolean, String?) -> Unit) {
@@ -173,14 +174,14 @@ class CampsiteDetailControllerTest {
         assertTrue(controller.lotteries.isEmpty())
     }
     @Test fun excludesLotteriesForOtherCampsites() {
-        val source = Fake().also { it.available = listOf(lottery(), Lottery(Campsite(cid = "other").cid, name = "testing")) }
+        val source = Fake().also { it.available = listOf(lottery(), Lottery(listOf("other"), name = "testing", numWinners = 1)) }
         assertEquals(listOf("lottery-real-id"), controller(source).lotteries.map { it.id })
     }
     @Test fun decodesTeammateFlatSchemaWithoutLosingDocumentId() {
         val original = lottery()
         val restored = FirestoreCampsiteDetailDataSource.decodeLottery("stored-id", original.toMap(), campsite)
         assertEquals("stored-id", restored.id)
-        assertEquals(campsite.cid, restored.campsiteID)
+        assertEquals(listOf(campsite.cid), restored.campsiteIDs)
         assertEquals(original.bookingPeriod, restored.bookingPeriod)
         assertEquals(original.registrationPeriod, restored.registrationPeriod)
         assertEquals(3, restored.numWinners)

@@ -91,6 +91,8 @@ import com.example.lambda_aaa.view.ConfirmationView
 import com.example.lambda_aaa.view.EntrantLotteryView
 import com.example.lambda_aaa.view.ModerationView
 import com.example.lambda_aaa.view.OwnerLotteryView
+import androidx.compose.material3.Button
+import kotlinx.coroutines.CancellationException
 import com.example.lambda_aaa.model.UserRepository
 import com.example.lambda_aaa.view.BanNoticeScreen
 import com.example.lambda_aaa.view.EntrantRatingView
@@ -109,7 +111,6 @@ import androidx.compose.runtime.SideEffect
 
 // ids for testing before identification is fixed
 private const val OWNER_ID = "1hQDbywHu0OqUQ0TGWwE"   // owner id
-private const val ALEX_ID = "605fNj3nF1gfaxP6cB9Z"    // Alex (entrant) id
 
 private data class ScreenTabs(
     val id: String,
@@ -182,11 +183,11 @@ fun CampsiteReservationApp(
     ) }
     val notificationRepo = remember { NotificationRepository() }
 
-    var installationId by remember { mutableStateOf("")}
+    var identityError by remember { mutableStateOf<String?>(null) }
+    var identityAttempt by remember { mutableStateOf(0) }
     var identifiedUser by remember { mutableStateOf(false) }
     var currentUser by remember { mutableStateOf(
         UserProfile(
-            uid = ALEX_ID,
             name = "Alex Camper",
             email = "alex@example.ca",
             phone = "780-555-0123",
@@ -197,42 +198,18 @@ fun CampsiteReservationApp(
     )} // A default user initialized for first time users
 
 
-    LaunchedEffect(Unit) {
-        // Adapted from Google for Developers Firebase Documentation, Fundamentals: "Manage Firebase
-        // installations and IDs"
-        // https://firebase.google.com/docs/projects/manage-installations#kotlin_1
-        // Retrieved 2026-10-30
-        // Changes: Changed into a try-catch block due to asynchronous issues.
+    LaunchedEffect(identityAttempt) {
+        identityError = null
         try {
-
-            installationId = FirebaseInstallations.getInstance().id.await()
-            Log.d("Installations", "Installation ID is: $installationId")
-
-        } catch (e: Exception) {
-            Log.e("Installations", "Unable to get Installation ID", e)
-        }
-
-        try {
-
-            val result = Firebase.firestore.collection("users")
-                .whereEqualTo("deviceId", installationId)
-                .get()
-                .await()
-
-            // If user does not exist, put placeholder user information into database
-            if (result.isEmpty) {
-                currentUser.updateDeviceId(installationId)
-                Firebase.firestore.collection("users").add(currentUser)
-            } else { // Otherwise get user information from database
-                currentUser = result.documents[0].toObject(UserProfile::class.java)!!
-            }
-
-            identifiedUser = !identifiedUser
-
+            val installationId = FirebaseInstallations.getInstance().id.await()
+            currentUser = userRepo.getOrCreate(installationId, currentUser).await()
+            identifiedUser = true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Identification Error", "Unable to identify user", e)
+            identityError = e.message ?: "Unable to identify your profile. Please retry."
         }
-
     }
 
     if (identifiedUser && currentUser.banCheck == null) {
@@ -530,9 +507,13 @@ fun CampsiteReservationApp(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("Identifying user...", fontSize = 24.sp)
+            Text(identityError ?: "Identifying user...", fontSize = 24.sp)
             Spacer(modifier = Modifier.height(8.dp))
-            CircularProgressIndicator()
+            if (identityError == null) {
+                CircularProgressIndicator()
+            } else {
+                Button(onClick = { identityAttempt++ }) { Text("Retry") }
+            }
         }
 
     }
