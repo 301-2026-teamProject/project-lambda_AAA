@@ -12,7 +12,7 @@ import java.time.LocalDate
 
 class SearchController(
     private val campsiteRepository: CampsiteRepository,
-    private val userRepository: UserRepository? = null
+    private val userRepository: UserRepository
     //private val lotteryRepository: LotteryRepository
 ) {
     var campsites by mutableStateOf(listOf<Campsite>())
@@ -20,6 +20,8 @@ class SearchController(
     //var lotteries by mutableStateOf(listOf<Lottery>())
     var profiles by mutableStateOf(listOf<UserProfile>())
     var filteredProfiles by mutableStateOf(listOf<UserProfile>())
+    var images by mutableStateOf(listOf<String>())
+    var filteredImages by mutableStateOf(listOf<String>())
     var isLoading by mutableStateOf(true)
         private set
     var errorMessage by mutableStateOf<String?>(null)
@@ -28,6 +30,10 @@ class SearchController(
     init { refresh() }
 
     fun refresh() {
+
+        images = emptyList()
+        filteredImages = images
+
         fetchCampsites()
         filteredCampsites = campsites
 
@@ -41,6 +47,7 @@ class SearchController(
         campsiteRepository.getAllCampsites { success, campsites, msg ->
             if (success) {
                 this.campsites = campsites
+                this.images += campsiteRepository.getImages()
             } else {
                 errorMessage = "Failed to load campsites: $msg"
             }
@@ -53,10 +60,11 @@ class SearchController(
     }
 
     fun fetchProfiles() {
-        userRepository?.refresh()
-        userRepository?.getAllProfiles { success, profiles, msg ->
+        userRepository.refresh()
+        userRepository.getAllProfiles { success, profiles, msg ->
             if (success) {
                 this.profiles = profiles
+                this.images += userRepository.getImages()
             } else {
                 errorMessage = "Failed to load profiles: $msg"
             }
@@ -66,6 +74,18 @@ class SearchController(
 
     fun fetchProfileNum(): Int {
         return profiles.size
+    }
+
+    fun fetchBanProfileNum(): Int {
+        val bannedProfiles = profiles.filter { profile ->
+            val banFilter = (profile.banCheck != null)
+            banFilter
+        }
+        return bannedProfiles.size
+    }
+
+    fun fetchImageNum(): Int {
+        return images.size
     }
 
     fun filterCampsite(
@@ -86,9 +106,21 @@ class SearchController(
 
     fun filterProfiles(
         searchQuery: String = "",
+        banCheck: Boolean = false
     ) {
         filteredProfiles = profiles.filter { profile ->
             val matchSearch = (searchQuery == "" || profile.name.lowercase().contains(searchQuery.lowercase())) // Checks if the searchbar is empty, or if a profile has part of its text
+            val banFilter = (profile.banCheck == null)
+            matchSearch && (!banFilter || !banCheck)
+
+        }
+    }
+
+    fun filterImages(
+        searchQuery: String = "",
+    ) {
+        filteredImages = images.filter { image ->
+            val matchSearch = (searchQuery == "" || image.lowercase().contains(searchQuery.lowercase())) // Checks if the searchbar is empty, or if a profile has part of its text
             matchSearch
         }
     }

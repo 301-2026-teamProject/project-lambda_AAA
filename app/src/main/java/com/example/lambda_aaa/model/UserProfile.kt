@@ -27,7 +27,7 @@ data class UserProfile(
     var name: String = "",
     var email: String = "",
     var phone: String = "",
-    var profilePhotoUrl: String = "",
+    var profilePhotoUrl: String? = null,
     var roles: ArrayList<Role> = arrayListOf(),
     var notificationsEnabled: Boolean = true,
     var isOwner: Boolean = false,
@@ -70,7 +70,7 @@ data class UserProfile(
      * Update the user's profile picture URL
      * @param newPhoto the new URL that will replace the old URL
      */
-    fun updatePhoto(newPhoto: String) {
+    fun updatePhoto(newPhoto: String?) {
         profilePhotoUrl = newPhoto
     }
 

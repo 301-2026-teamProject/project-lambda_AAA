@@ -148,6 +148,41 @@ class UserRepository(
             }
     }
 
+    fun profileImageNum(
+        inputID: String
+    ): Int {
+        val distinctImages  = _profiles.count { it.profilePhotoUrl.toString() == inputID }
+        return distinctImages
+    }
+
+    fun getImages(): List<String> {
+        if (_profiles.isNotEmpty()) {
+            val imageList: List<String> = _profiles.mapNotNull { it.profilePhotoUrl?.takeIf(String::isNotBlank) }.distinct()
+            return imageList
+        } else {
+            return emptyList()
+        }
+    }
+
+    fun removeImages(
+        inputID: String,
+        onSave: (Boolean, String) -> Unit = {_,_ ->}
+    ) {
+        _profiles.forEach { profile ->
+            if (profile.profilePhotoUrl == inputID) {
+                profile.profilePhotoUrl = null
+                updateProfile(profile, profile.uid) { success, msg ->
+                    if (success) {
+                        onSave(true, "Changes applied!")
+                    } else {
+                        onSave(false, "Failed to apply changes: $msg")
+                    }
+                }
+            }
+        }
+
+    }
+
     /**
      * Looks up display names for a set of user ids.
      *

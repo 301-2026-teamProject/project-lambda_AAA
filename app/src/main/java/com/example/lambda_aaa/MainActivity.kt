@@ -314,7 +314,9 @@ fun CampsiteReservationApp(
                         })
                 }
                 composable("EntrantTrips") { TripsView(entrantUid = currentUser.uid) }
-                composable("Profile") { EntrantProfileView(navController, profileController) }
+                composable("Profile") {
+                    EntrantProfileView(navController, profileController)
+                }
                 composable("EntrantNotifications") {
                     NotificationView(userId = currentUser.uid, onBack = { navController.popBackStack() },
                         onWinnerClick = { lotteryId -> navController.navigate("Booking/${Uri.encode(lotteryId)}") })
@@ -417,7 +419,10 @@ fun CampsiteReservationApp(
 
                 composable("AdminDashboard") { AdminDashboardView(navController,
                     repo = searchRepo,
-                    onOpenCard = { navController.navigate("ModerationView_${Uri.encode(it)}") },
+                    onOpenCard = {
+                        searchRepo.refresh()
+                        navController.navigate("ModerationView_${Uri.encode(it)}")
+                    },
                     roles = currentUser.roles,
                     onSwitchRole = { role ->
                         activeRole = role
@@ -450,6 +455,11 @@ fun CampsiteReservationApp(
                         onClickAdminRating = { navController.navigate("AdminRatingView_${Uri.encode(id)}") },
                         onBack = {
                             searchRepo.refresh()
+                            userRepo.getProfile(currentUser.uid) { boolCheck, profile, _ ->
+                                if (boolCheck) { currentUser = profile!! }
+                                Log.d("agh", "yay")
+                            }
+                            profileController = ProfileController(currentUser)
                             navController.navigate("ModerationView_${Uri.encode(type)}")
                     })
                 }

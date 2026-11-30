@@ -1,12 +1,15 @@
 package com.example.lambda_aaa.view
 
+import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -43,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.example.lambda_aaa.controller.SearchController
-import com.example.lambda_aaa.model.CampsiteRepository
 import com.example.lambda_aaa.model.UserProfile
 import com.example.lambda_aaa.ui.theme.Background
 import com.example.lambda_aaa.ui.theme.BorderColor
@@ -68,17 +71,25 @@ fun ModerationView (
     val filteredCampsites = repo.filteredCampsites
     val listedProfiles = repo.profiles
     val filteredProfiles = repo.filteredProfiles
+    val filteredImages = repo.filteredImages
     var browseOption by remember { mutableStateOf(browseStartOption) }
     var listSizeDisplay by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("All") }
+    var banFilter by remember { mutableStateOf(false) }
     repo.filterCampsite(searchQuery, null, null, null, null) // Runs every time the values change, letting us dynamically filter things
-    repo.filterProfiles(searchQuery) // Runs every time the values change, letting us dynamically filter things
+    repo.filterProfiles(searchQuery, banFilter) // Runs every time the values change, letting us dynamically filter things
+    repo.filterImages(searchQuery)
 
-    if (browseOption == "Campsite") {
-        listSizeDisplay = filteredCampsites.size
-    } else if (browseOption == "Profile") {
-        listSizeDisplay = filteredProfiles.size
+    listSizeDisplay = when (browseOption) {
+        "Campsite" -> {
+            filteredCampsites.size
+        }
+        "Profile" -> {
+            filteredProfiles.size
+        }
+        else -> {
+            filteredImages.size
+        }
     }
 
     Column(
@@ -129,26 +140,23 @@ fun ModerationView (
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Filter buttons
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                if (browseOption == "Profile") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
 
-                    FilterCard(
-                        text = "All",
-                        selected = selectedFilter == "All",
-                        onClick = {
-                            selectedFilter = "All"
-                        }
-                    )
+                        FilterCard(
+                            text = "All",
+                            selected = !banFilter,
+                            onClick = { banFilter = false }
+                        )
 
-                    FilterCard(
-                        text = "Removed",
-                        selected = selectedFilter == "Banned",
-                        onClick = {
-                            selectedFilter = "Banned"
-                        }
-                    )
+                        FilterCard(
+                            text = "Banned",
+                            selected = banFilter,
+                            onClick = { banFilter = true }
+                        )
+                    }
                 }
 
                 // Row that displays the number of campsites (and the 'Best match' text)
@@ -189,7 +197,7 @@ fun ModerationView (
                         }
                         "Profile" -> {
                             listSizeDisplay = filteredProfiles.size
-                            val finalProfiles = listedProfiles.filter { profile ->
+                            val finalProfiles = filteredProfiles.filter { profile ->
                                 val matchSearch = (profile.uid != selfID) // Checks if the searchbar is empty, or if a profile has part of its text
                                 matchSearch
                             }
@@ -200,8 +208,36 @@ fun ModerationView (
                                 )
                             }
                         }
-                        "Images" -> {
-                            listSizeDisplay = 0
+                        "Image" -> {
+                            listSizeDisplay = filteredImages.size
+                            val rows = filteredImages.chunked(3) // just puts each image into a group of 3 for easier viewing
+                            rows.forEach { row ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    row.forEach { url ->
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { onCardClick("Image", url) }
+                                        ) {
+                                            ImageCard(url, Modifier)
+                                        }
+                                    }
+                                    repeat(3 - row.size) {
+                                        Spacer(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .aspectRatio(1f)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
